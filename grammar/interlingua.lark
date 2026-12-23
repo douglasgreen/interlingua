@@ -1,0 +1,81 @@
+// Reference grammar for Interlingua v0.1 (working name).
+//
+// The terminals below are produced by the Phase 1 context-aware tokenizer
+// plus the morphology classifier in `interlingua.parser`. Structural tokens
+// (proper names, foreign literals, reference tags) are already scanned and
+// validated by the Phase 1 lexer/structures layer; the grammar treats them
+// as opaque lexical items. The parser uses Lark's LALR(1) engine, so every
+// accepted token stream has a single deterministic derivation.
+
+start: document
+
+// One or more sentences. Sentence punctuation is cosmetic and separates
+// document-level sentence items; a final terminator is optional at EOF.
+document: sentence_item (SENTENCE_PUNCT sentence_item)* SENTENCE_PUNCT?
+sentence_item: clause_expr
+
+// Coordination of complete clauses: `za` (conjunction) binds tighter than
+// `ze` (disjunction), and parentheses group constituents.
+clause_expr: clause_or
+clause_or: clause_and (DISJUNCTION clause_and)*
+clause_and: clause_atom (CONJUNCTION clause_atom)*
+clause_atom: clause
+           | LPAREN clause_expr RPAREN
+
+// A clause is a prefix of clause-level operators followed by a core SVO
+// clause. Operators may appear in any order; the compiler rejects duplicate
+// categories and records negation/modality scope order.
+clause: operator* core
+operator: clause_type
+        | negation
+        | modality
+        | evidentiality
+        | politeness
+clause_type: CLAUSE_TYPE
+negation: NEGATION
+modality: MODALITY
+evidentiality: EVIDENTIALITY
+politeness: POLITENESS
+
+// Canonical SVO core with marked phrases allowed before the subject and
+// after the object. Any displaced subject/object or adjunct is role-marked.
+core: marked_phrase* unmarked_subject? predicate_word unmarked_object? marked_phrase*
+unmarked_subject: unmarked_np
+unmarked_object: unmarked_np
+predicate_word: WORD_P
+
+marked_phrase: topic_focus? role_marker marked_head
+topic_focus: TOPIC_FOCUS
+role_marker: ROLE_MARKER
+marked_head: unmarked_np | adjunct_word
+adjunct_word: WORD_A
+
+// Unmarked noun phrase. Prefix features and modifiers attach only to
+// entity-word heads; names, literals, reference tags, and parenthesized
+// coordinated groups are bare heads.
+unmarked_np: entity_np | bare_np
+entity_np: quantifier? definiteness? countability? clusivity? modifier_word* WORD_E ref_tag?
+bare_np: name_np | literal_np | ref_np | np_group
+name_np: NAME_MARKER NAME ref_tag?
+literal_np: LITERAL ref_tag?
+ref_np: REF_TAG
+np_group: LPAREN np_expr RPAREN
+np_expr: np_or
+np_or: np_and (DISJUNCTION np_and)*
+np_and: np_atom (CONJUNCTION np_atom)*
+np_atom: unmarked_np
+modifier_word: WORD_M
+ref_tag: REF_TAG
+
+quantifier: QUANTIFIER
+definiteness: DEFINITENESS
+countability: COUNTABILITY
+clusivity: CLUSIVITY
+
+%declare SENTENCE_PUNCT
+%declare CLAUSE_TYPE NEGATION MODALITY EVIDENTIALITY POLITENESS
+%declare TOPIC_FOCUS ROLE_MARKER
+%declare QUANTIFIER DEFINITENESS COUNTABILITY CLUSIVITY
+%declare CONJUNCTION DISJUNCTION
+%declare NAME_MARKER NAME LITERAL REF_TAG LPAREN RPAREN
+%declare WORD_E WORD_P WORD_M WORD_A

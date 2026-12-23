@@ -1,18 +1,29 @@
 """Interlingua (working name) reference implementation.
 
-Phase 1 provides phonology/orthography validation, structural names and
-foreign literals, the versioned lexicon schema/loader, and the morphology
-engine. The working project name is a placeholder pending the Phase 7 rename
-gate.
+Provides phonology/orthography validation, structural names and foreign
+literals, the versioned lexicon schema/loader, morphology, and the Phase 2
+deterministic parser and canonical AST compiler. The working project name is
+a placeholder pending the Phase 7 rename gate.
 """
 
+from .ast import AST_SCHEMA_PATH, AST_VERSION, LANG_VERSION, load_ast_schema, validate_ast
 from .errors import (
+    ASTValidationError,
+    CompilationError,
     InterlinguaError,
     LexiconError,
     MorphologyError,
+    ParseError,
     PhonologyError,
     StructuralError,
     TokenizeError,
+)
+from .parser import (
+    GRAMMAR_PATH,
+    Parser,
+    parse,
+    parse_document,
+    parse_sentence,
 )
 from .lexer import Token, TokenKind, tokenize
 from .lexicon import (
@@ -57,10 +68,16 @@ from .structures import (
 )
 
 __all__ = [
+    "AST_SCHEMA_PATH",
+    "ASTValidationError",
+    "AST_VERSION",
     "AffixEntry",
+    "CompilationError",
     "DIGRAPHS",
+    "GRAMMAR_PATH",
     "Inflection",
     "InterlinguaError",
+    "LANG_VERSION",
     "Lexicon",
     "LexiconError",
     "MorphAnalysis",
@@ -68,6 +85,8 @@ __all__ = [
     "MorphologyError",
     "NameMapping",
     "PHONEME_MAP",
+    "ParseError",
+    "Parser",
     "ParticleEntry",
     "PhonologyError",
     "PredicateFrame",
@@ -82,19 +101,24 @@ __all__ = [
     "VOWELS",
     "encode_literal_token",
     "is_syllable",
+    "load_ast_schema",
     "normalize_native_case",
+    "parse",
+    "parse_document",
     "parse_entity_table",
     "parse_literal_token",
     "parse_name_footnote_definition",
     "parse_name_footnote_definitions",
     "parse_name_token",
     "parse_ref_tag",
+    "parse_sentence",
     "phonemes",
     "resolve_name",
     "split_syllables",
     "stress_index",
     "stressed_syllable",
     "tokenize",
+    "validate_ast",
     "validate_native_word_shape",
     "validate_root_form",
     "validate_syllable",

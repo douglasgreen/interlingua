@@ -1,6 +1,6 @@
 # Interlingua Design Plan (working name)
 
-Status: Phases 0–1 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
+Status: Phases 0–2 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
 
 ## 1. Purpose and Scope
 
@@ -274,6 +274,8 @@ Implement the native ASCII phonology/word validator, `y`/`j` consonant mapping a
 Write the Lark grammar with canonical SVO order and explicit role marking for reordered arguments and ambiguous adjuncts, build the deterministic parser, and implement syntax-tree-to-canonical-AST compilation. Add positive/negative conformance tests including ambiguity and reordering-normalization checks.
 
 *Exit criteria:* unique parse on all valid test sentences; parser rejects every malformed case; licensed reorderings compile to the same canonical AST as neutral order; AST schema verified.
+
+*Status:* **Complete (2026-12-23).** Token-level Lark LALR(1) reference grammar in `grammar/interlingua.lark`; deterministic parser and canonical AST compiler in `src/interlingua/parser.py`; JSON Schema validation helper in `src/interlingua/ast.py`; conformance fixtures in `tests/conformance/phase2_parser.json` and tests in `tests/test_parser.py`. The parser supports canonical SVO, all licensed role-marked reorderings, clause/NP coordination with precedence and flattening, operators and scope order, pronoun/reference compilation, name/footnote/entity-table resolution, Unicode literals, valency checks with optional `unspec` roles, and deterministic AST ids. The AST schema adds the optional `tag` property on literal nodes required by spec §4.4.
 
 ### Phase 3 — Logic Checker
 Implement canonical AST validation, valency checks, reference/scope checking, document-local contradiction checks, and optional solver export adapters.

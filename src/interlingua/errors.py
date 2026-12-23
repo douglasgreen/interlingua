@@ -23,3 +23,15 @@ class StructuralError(InterlinguaError):
 
 class TokenizeError(StructuralError):
     """Raised when text cannot be tokenized into valid Interlingua tokens."""
+
+
+class ParseError(InterlinguaError):
+    """Raised when text cannot be parsed or cannot compile to a valid AST."""
+
+
+class CompilationError(ParseError):
+    """Raised when a syntax tree violates canonical/clause semantics."""
+
+
+class ASTValidationError(InterlinguaError):
+    """Raised when a compiled AST does not conform to the AST schema."""

@@ -7,7 +7,7 @@ renamed before public release; see `../plan.md` §10.1 and `../naming.md`.
 
 | Version | Status | Date | Contents |
 | :--- | :--- | :--- | :--- |
-| [v0.1](v0.1/spec.md) | Current; Phase 0 complete | 2026-12-23 | Phonology/orthography, morphology, canonical SVO syntax and role marking, `unspec` policy, names/literals, document-layer outline, and [AST schema v0](v0.1/ast.schema.json) + [example AST](v0.1/example.ast.json). |
+| [v0.1](v0.1/spec.md) | Current; Phases 0–2 implemented | 2026-12-23 | Phonology/orthography, morphology, canonical SVO syntax and role marking, `unspec` policy, names/literals, document-layer outline, and [AST schema v0](v0.1/ast.schema.json) + [example AST](v0.1/example.ast.json). |
 
 Versioning policy:
 

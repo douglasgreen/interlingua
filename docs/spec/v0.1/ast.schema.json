@@ -39,7 +39,7 @@
       "pattern": "^[a-z][a-z0-9-]*$"
     },
     "unspec_or_string": {
-      "oneOf": [
+      "anyOf": [
         { "const": "unspec" },
         { "type": "string", "minLength": 1 }
       ]
@@ -178,7 +178,7 @@
           "required": ["scheme"],
           "properties": {
             "scheme": {
-              "oneOf": [
+              "anyOf": [
                 { "const": "unspec" },
                 { "type": "string", "minLength": 1 }
               ]
@@ -197,7 +197,8 @@
         "node_type": { "const": "literal" },
         "id": { "$ref": "#/$defs/id" },
         "text": { "type": "string" },
-        "language": { "const": "unspec" }
+        "language": { "const": "unspec" },
+        "tag": { "$ref": "#/$defs/tag" }
       }
     },
     "reference": {

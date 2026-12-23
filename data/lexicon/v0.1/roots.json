@@ -76,6 +76,40 @@
         "role_rank": ["agent", "theme"]
       }
     },
+    {
+      "form": "pala",
+      "lexical_class": "P",
+      "kind": "content",
+      "gloss": "give",
+      "examples": ["palato", "palatope"],
+      "predicate_frame": {
+        "subject_role": "agent",
+        "object_role": "theme",
+        "roles": {
+          "agent": "required",
+          "theme": "required",
+          "recipient": "optional",
+          "instrument": "optional",
+          "location": "optional",
+          "manner": "optional"
+        },
+        "role_rank": [
+          "agent",
+          "theme",
+          "recipient",
+          "instrument",
+          "location",
+          "manner"
+        ]
+      }
+    },
+    {
+      "form": "viva",
+      "lexical_class": "A",
+      "kind": "content",
+      "gloss": "quickly",
+      "examples": ["vivaro"]
+    },
 
     {
       "form": "mira",

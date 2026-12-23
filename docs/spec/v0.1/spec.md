@@ -581,7 +581,7 @@ JSON document:
 - **`name`**: unique `id`; `surface`; `original`; `script` (ISO 15924 or `"unspec"`);
   `entity_type`; `gender`; optional `transliteration` object (`scheme`, optional `source`);
   optional `tag`.
-- **`literal`**: unique `id`; `text` (decoded exact Unicode); `language` (`"unspec"` in v0.1).
+- **`literal`**: unique `id`; `text` (decoded exact Unicode); `language` (`"unspec"` in v0.1); optional `tag`.
 - **`reference`**: unique `id`; `source` (`pronoun` with pronoun kind or `tag` with tag value);
   `number`; `clusivity`; `resolution` object with `kind`:
   - `antecedent` + `target` (entity node id),

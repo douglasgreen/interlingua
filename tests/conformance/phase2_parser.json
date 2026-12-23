@@ -1,0 +1,178 @@
+{
+  "valid": [
+    { "text": "zo Ana kasatope ju lubiso." },
+    { "text": "bo ju lubiso zo Ana kasatope." },
+    { "text": "bo ju lubiso be zo Ana kasatope." },
+    { "text": "ta bo ju lubiso zo Ana kasatope." },
+    { "text": "kasatope ju lubiso be zo Ana." },
+    { "text": "ta be zo Ana kasatope ju lubiso." },
+    { "text": "ZO Ana KASATOPE JU LUBISO!" },
+    { "text": "zo Ana kasatope ja belalo nelalo lubisoni." },
+    { "text": "zo Ana kasatope la{你好} re{lit-note}." },
+    { "text": "zo Ana kasatope la{a \\} b}." },
+    { "text": "ne mo zo Ana kasatope ju lubiso." },
+    { "text": "mo ne zo Ana kasatope ju lubiso." },
+    { "text": "he ye zo Ana kasatope ju lubiso." },
+    { "text": "su zo Ana kasatope ju lubiso." },
+    { "text": "si bo kaveso zo Ana kasatope." },
+    { "text": "se zo Ana kasatope ju lubiso." },
+    { "text": "zo Ana talatope taviso." },
+    { "text": "zo Ana talatope taviso re{unresolved}." },
+    { "text": "zo Ana talatope taviso re{person-1}." },
+    { "text": "zo Ana talatope taviso re{unresolved} za zo Ana halatope vesaso." },
+    { "text": "li mirasoni kasatope ju lubiso." },
+    { "text": "lu mirasoni kasatope ju lubiso." },
+    { "text": "zo Ana kasatope ju lubiso re{book-1}." },
+    { "text": "zo Ana kasatope (ju lubiso za ja moluso)." },
+    { "text": "zo Ana kasatope (ju lubiso ze ja moluso)." },
+    { "text": "(ju lubiso za ja moluso) kasatope ju salaso." },
+    { "text": "zo Ana kasatope (ju lubiso za (ja moluso za ju salaso))." },
+    { "text": "zo Ana kasatope ju lubiso za zo Ana talatope moluso." },
+    { "text": "zo Ana kasatope ju lubiso ze zo Ana talatope moluso." },
+    { "text": "zo Ana kasatope ju lubiso za zo Ana talatope moluso ze zo Ana halatope vesaso." },
+    { "text": "zo Ana palatope ju lubiso." },
+    { "text": "zo Ana palatope ju lubiso bu zo Ana." },
+    { "text": "zo Ana palatope ju lubiso bu zo Ana va ju salaso." },
+    { "text": "zo Ana palatope ju lubiso bu zo Ana zi vivaro." },
+    { "text": "zi vivaro zo Ana palatope ju lubiso." },
+    { "text": "zo Ana kasatope ju lubiso. zo Ana talatope moluso!" },
+    { "text": "zo Ana kasatope ju lubiso! su zo Ana talatope moluso?" }
+  ],
+  "valid_with_metadata": [
+    {
+      "text": "zo Moskva[^n-moskva] kasatope ju lubiso.",
+      "footnote_definitions": "[^n-moskva]: original=Москва; script=Cyrl; type=place; gender=unspec; transliteration=iso9",
+      "expected_original": "Москва",
+      "expected_surface": "Moskva"
+    },
+    {
+      "text": "zo São-Paulo[^n-sao-paulo] kasatope ju lubiso.",
+      "footnote_definitions": "[^n-sao-paulo]: original=São Paulo; script=Latn; type=place; gender=unspec; transliteration=unspec",
+      "expected_original": "São Paulo",
+      "expected_surface": "São-Paulo"
+    },
+    {
+      "text": "zo Tokyo kasatope ju lubiso.",
+      "entity_table": {
+        "Tokyo": {
+          "original": "東京",
+          "script": "Jpan",
+          "type": "place",
+          "gender": "unspec",
+          "transliteration": "hepburn"
+        }
+      },
+      "expected_original": "東京",
+      "expected_surface": "Tokyo"
+    }
+  ],
+  "invalid": [
+    { "text": "kasa", "reason": "standalone root is not a word" },
+    { "text": "so", "reason": "bound suffix cannot stand alone" },
+    { "text": "zo Ana lubiso.", "reason": "predicate slot requires class P" },
+    { "text": "zo Ana kasotope ju lubiso.", "reason": "malformed suffix order" },
+    { "text": "kasatope ju lubiso.", "reason": "missing required subject role" },
+    { "text": "zo Ana kasatope.", "reason": "missing required object role" },
+    { "text": "zo Ana kasatope ju lubiso be zo Ana.", "reason": "duplicate subject role" },
+    { "text": "zo Ana kasatope ju lubiso bu zo Ana.", "reason": "role not permitted by frame" },
+    { "text": "ne ne zo Ana kasatope ju lubiso.", "reason": "duplicate negation operator" },
+    { "text": "su si zo Ana kasatope ju lubiso.", "reason": "duplicate clause-type operator" },
+    { "text": "mo no zo Ana kasatope ju lubiso.", "reason": "duplicate modality operator" },
+    { "text": "he hi zo Ana kasatope ju lubiso.", "reason": "duplicate evidentiality operator" },
+    { "text": "ya ye zo Ana kasatope ju lubiso.", "reason": "duplicate politeness operator" },
+    { "text": "si zo Ana kasatope ju lubiso.", "reason": "content question requires kaveso" },
+    { "text": "si kaveso kasatope ju lubiso.", "reason": "kaveso must be in role-marked phrase" },
+    { "text": "su zo Ana kasatope ju lubiso bo kaveso.", "reason": "kaveso outside content question" },
+    { "text": "zo Ana kasatope bo kaveso.", "reason": "kaveso outside content question" },
+    { "text": "zo Ana palatope ju lubiso zi ju lubiso.", "reason": "manner head must be adjunct word" },
+    { "text": "zo Ana palatope ju lubiso bu vivaro.", "reason": "adjunct word only for manner role" },
+    { "text": "nelalo zo Ana kasatope ju lubiso.", "reason": "modifier cannot attach to proper name" },
+    { "text": "ja zo Ana kasatope ju lubiso.", "reason": "prefix cannot attach to proper name" },
+    { "text": "zo Ana kasatope ja la{你好}.", "reason": "prefix cannot attach to literal" },
+    { "text": "zo Ana kasatope ja (ju lubiso za ja moluso).", "reason": "prefix cannot attach to group" },
+    { "text": "zo Ana kasatope (ju lubiso).", "reason": "parentheses must group coordination" },
+    { "text": "(zo Ana kasatope ju lubiso).", "reason": "parentheses must group coordination" },
+    { "text": "li miraso kasatope ju lubiso.", "reason": "clusivity requires first-person plural" },
+    { "text": "li taviso kasatope ju lubiso.", "reason": "clusivity requires first-person plural" },
+    { "text": "ju miraso kasatope ju lubiso.", "reason": "unsupported NP prefix on pronoun" },
+    { "text": "zo Ana talatope re{deictic}.", "reason": "reserved tag is not standalone" },
+    { "text": "zo Ana kasatope ju lubiso re{deictic}.", "reason": "reserved tag only on pronoun" },
+    { "text": "lu lubiso kasatope be zo Ana.", "reason": "clusivity prefix requires first-person plural" },
+    { "text": "zo Ana kasatope nelalo ja lubiso.", "reason": "modifiers precede entity head after prefixes" },
+    { "text": "zo Moskva[^n-moskva] kasatope ju lubiso.", "reason": "missing footnote definition" },
+    { "text": "zo -Ana kasatope ju lubiso.", "reason": "invalid name token" },
+    { "text": "zo Ana kasatope la{unclosed.", "reason": "unterminated literal" },
+    { "text": "zo Ana kasatope firiso.", "reason": "unknown root" },
+    { "text": "zo Ana kasatope ju lubiso..", "reason": "duplicate sentence punctuation" },
+    { "text": "zo Ana kasatope ju lubiso zo Ana talatope moluso.", "reason": "missing sentence boundary" },
+    { "text": "", "reason": "empty input" },
+    { "text": ".", "reason": "punctuation without sentence" },
+    { "text": "zo Ana kasatope ju lubiso (za ju moluso).", "reason": "coordination requires left operand" }
+  ],
+  "reorderings": [
+    {
+      "canonical": "zo Ana kasatope ju lubiso.",
+      "variants": [
+        "bo ju lubiso zo Ana kasatope.",
+        "bo ju lubiso be zo Ana kasatope.",
+        "ta bo ju lubiso zo Ana kasatope.",
+        "te bo ju lubiso zo Ana kasatope.",
+        "kasatope ju lubiso be zo Ana.",
+        "ta bo ju lubiso be zo Ana kasatope.",
+        "be zo Ana bo ju lubiso kasatope."
+      ]
+    },
+    {
+      "canonical": "zo Ana palatope ju lubiso bu zo Ana va ju salaso zi vivaro.",
+      "variants": [
+        "zi vivaro va ju salaso bu zo Ana zo Ana palatope ju lubiso.",
+        "bu zo Ana va ju salaso zo Ana palatope ju lubiso zi vivaro."
+      ]
+    },
+    {
+      "canonical": "zo Ana kasatope ja nelalo belalo lubiso.",
+      "variants": [
+        "zo Ana kasatope ja belalo nelalo lubiso."
+      ]
+    },
+    {
+      "canonical": "he ye zo Ana kasatope ju lubiso.",
+      "variants": [
+        "ye he zo Ana kasatope ju lubiso."
+      ]
+    },
+    {
+      "canonical": "zo Ana kasatope ju lubiso.",
+      "variants": [
+        "zo Ana kasatope ju lubiso!",
+        "zo Ana kasatope ju lubiso?"
+      ]
+    },
+    {
+      "canonical": "zo Ana kasatope ju lubiso.",
+      "variants": [
+        "zo Ana kasatope ju lubisonu."
+      ]
+    },
+    {
+      "canonical": "zo Ana kasato ju lubiso.",
+      "variants": [
+        "zo Ana kasatopu ju lubiso."
+      ]
+    }
+  ],
+  "scope_order_pairs": [
+    {
+      "text": "ne mo zo Ana kasatope ju lubiso.",
+      "expected_scope": ["negation", "modality"]
+    },
+    {
+      "text": "mo ne zo Ana kasatope ju lubiso.",
+      "expected_scope": ["modality", "negation"]
+    },
+    {
+      "text": "he ye ne zo Ana kasatope ju lubiso.",
+      "expected_scope": ["negation"]
+    }
+  ]
+}
