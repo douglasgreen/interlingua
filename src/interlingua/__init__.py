@@ -1,9 +1,10 @@
 """Interlingua (working name) reference implementation.
 
 Provides phonology/orthography validation, structural names and foreign
-literals, the versioned lexicon schema/loader, morphology, and the Phase 2
-deterministic parser and canonical AST compiler. The working project name is
-a placeholder pending the Phase 7 rename gate.
+literals, the versioned lexicon schema/loader, morphology, the Phase 2
+deterministic parser and canonical AST compiler, and the Phase 3 bounded
+logic checker with opt-in solver exports. The working project name is a
+placeholder pending the Phase 7 rename gate.
 """
 
 from .ast import AST_SCHEMA_PATH, AST_VERSION, LANG_VERSION, load_ast_schema, validate_ast
@@ -12,11 +13,21 @@ from .errors import (
     CompilationError,
     InterlinguaError,
     LexiconError,
+    LogicError,
     MorphologyError,
     ParseError,
     PhonologyError,
+    SolverExportError,
+    SolverUnavailableError,
     StructuralError,
     TokenizeError,
+)
+from .logic import (
+    CheckResult,
+    Diagnostic,
+    LogicChecker,
+    check_ast,
+    check_text,
 )
 from .parser import (
     GRAMMAR_PATH,
@@ -24,6 +35,12 @@ from .parser import (
     parse,
     parse_document,
     parse_sentence,
+)
+from .solvers import (
+    export_prolog,
+    export_smtlib,
+    solve_with_z3,
+    z3_available,
 )
 from .lexer import Token, TokenKind, tokenize
 from .lexicon import (
@@ -72,14 +89,18 @@ __all__ = [
     "ASTValidationError",
     "AST_VERSION",
     "AffixEntry",
+    "CheckResult",
     "CompilationError",
     "DIGRAPHS",
+    "Diagnostic",
     "GRAMMAR_PATH",
     "Inflection",
     "InterlinguaError",
     "LANG_VERSION",
     "Lexicon",
     "LexiconError",
+    "LogicChecker",
+    "LogicError",
     "MorphAnalysis",
     "MorphologyEngine",
     "MorphologyError",
@@ -93,13 +114,19 @@ __all__ = [
     "ResolvedName",
     "RootEntry",
     "SINGLE_CONSONANTS",
+    "SolverExportError",
+    "SolverUnavailableError",
     "StructuralError",
     "Token",
     "TokenClassification",
     "TokenKind",
     "TokenizeError",
     "VOWELS",
+    "check_ast",
+    "check_text",
     "encode_literal_token",
+    "export_prolog",
+    "export_smtlib",
     "is_syllable",
     "load_ast_schema",
     "normalize_native_case",
@@ -114,6 +141,7 @@ __all__ = [
     "parse_sentence",
     "phonemes",
     "resolve_name",
+    "solve_with_z3",
     "split_syllables",
     "stress_index",
     "stressed_syllable",
@@ -122,4 +150,5 @@ __all__ = [
     "validate_native_word_shape",
     "validate_root_form",
     "validate_syllable",
+    "z3_available",
 ]

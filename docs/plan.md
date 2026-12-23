@@ -1,6 +1,6 @@
 # Interlingua Design Plan (working name)
 
-Status: Phases 0–2 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
+Status: Phases 0–3 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
 
 ## 1. Purpose and Scope
 
@@ -282,6 +282,8 @@ Implement canonical AST validation, valency checks, reference/scope checking, do
 
 *Exit criteria:* targeted tests for parse uniqueness, contradictions, valency errors, dangling/ambiguous references, scope, negation, and `unspec` preservation pass; external solver export is opt-in and documented.
 
+*Status:* **Complete (2026-12-23).** Bounded logic checker in `src/interlingua/logic.py` (`LogicChecker`, `check_ast`, `check_text`, diagnostics, resolved AST copy) validates canonical AST structure, lexeme derivation classes and predicate-frame valency, reference/tag/anaphora resolution, operator scope/polarity consistency, document-local contradictions, and `unspec` preservation. Opt-in deterministic solver export adapters in `src/interlingua/solvers.py` emit SMT-LIB 2 (`QF_UF`) and Prolog facts, with optional Z3 invocation when `z3-solver` is installed. Contract and diagnostic codes are documented in `docs/logic.md` and spec v0.1 §6.4–6.5; conformance fixtures are in `tests/conformance/phase3_logic.json` and tests in `tests/test_logic.py`.
+
 ### Phase 4 — Core Lexicon and Derivation Coverage
 Run cross-linguistic concept mining, assemble the 600–800-root v1 core lexicon, establish the versioned namespace registry, assign forms with Zipf length, minimum edit-distance separation, and target-tokenizer optimization, and expand derived vocabulary.
 
@@ -365,11 +367,13 @@ Resolved in spec v0.1:
   `[^n-<slug>]` mapping fields (§4.7);
 - stress rule and digraph boundary rules — strict `CV` syllables, penultimate stress, digraph
   integrity (§2.2–2.3);
-- canonical AST JSON schema — AST schema v0 (revision 0.1) in `docs/spec/v0.1/ast.schema.json`.
+- canonical AST JSON schema — AST schema v0 (revision 0.1) in `docs/spec/v0.1/ast.schema.json`;
+- bounded logic-checker contract and diagnostic categories (§6.4) and opt-in
+  SMT-LIB 2 / Prolog export formats (§6.5, `docs/logic.md`).
 
 Still open for later phases:
 
 - the concrete 600–800-root core list, form assignments, and namespace naming scheme (Phase 4);
-- solver-export formats and the JSON/YAML envelope schema (Phase 3/5);
+- the JSON/YAML envelope schema (Phase 5);
 - final pinned model checkpoints/revisions and any benchmark language substitutions (French for
   Spanish or Polish for Russian) if data availability requires them (Phase 6/7).

@@ -1,11 +1,12 @@
 # Interlingua Language Specification v0.1
 
 - **Working name:** Interlingua (placeholder; renamed before public release under [plan.md](../../plan.md) §10.1)
-- **Specification version:** 0.1 (internal draft, Phase 0 baseline)
-- **Status:** Complete for Phase 0; normative unless marked non-normative
+- **Specification version:** 0.1 (internal draft, Phase 3 baseline)
+- **Status:** Complete through Phase 3; normative unless marked non-normative
 - **Date:** 2026-12-23
 - **Companion schema:** [`ast.schema.json`](ast.schema.json) (AST schema v0, revision 0.1)
 - **Companion example:** [`example.ast.json`](example.ast.json)
+- **Companion checker notes:** [`../../logic.md`](../../logic.md)
 
 ## 0. Conventions
 
@@ -16,8 +17,8 @@ UTF-8. Concrete content roots used in examples (`kasa`, `lubi`, `molu`, `nela`, 
 Affix forms, particle forms, syntax, the closed grammatical-root set (§3.5), and the AST contract
 are normative for this version.
 
-This revision resolves the specification choices in `docs/plan.md` §10.2 that are needed for
-Phase 0. The exact core lexicon (Phase 4) and document-envelope JSON Schema (Phase 5) remain open.
+This revision resolves the specification choices in `docs/plan.md` §10.2 that are needed through
+Phase 3. The exact core lexicon (Phase 4) and document-envelope JSON Schema (Phase 5) remain open.
 
 ## 1. Scope
 
@@ -30,10 +31,11 @@ This specification defines:
 4. structural proper-name and foreign-literal handling, including Unicode preservation and
    transliteration mapping (§4.7);
 5. the `unspec` policy (§5);
-6. the canonical semantic AST v0 (§6 and `ast.schema.json`).
+6. the canonical semantic AST v0 (§6 and `ast.schema.json`);
+7. the bounded logic-checker contract and opt-in solver export formats (§6.4–6.5).
 
-It does not define the v1 root inventory, predicate frames for content roots, the complete
-document envelope schema, or solver export formats.
+It does not define the v1 root inventory, predicate frames for content roots, or
+the complete document envelope schema.
 
 ## 2. Phonology and Orthography
 
@@ -428,7 +430,10 @@ Example: `ja nelalo lubiso` = "the good book". `nelalo` is M from `nela` ("good"
   explicitly with the special reference annotation `re{deictic}` or `re{unresolved}` immediately
   after a pronoun phrase. The checker treats an explicit unresolved marker as a recognized
   explicit-`unspec` outcome, not an error; an untagged dangling or ambiguous reference is an
-  error.
+  error. The bounded accessibility rule is specified in §6.4: reflexives resolve to the event
+  subject role, reciprocals require a plural subject role, and untagged third-person pronouns
+  resolve only when exactly one number-compatible tagged entity from an earlier clause is
+  accessible.
 - **Reference tags.** A tag has form `re{<tag>}` with `<tag>` matching `[a-z][a-z0-9-]*`, except
   reserved values `deictic` and `unresolved`. Immediately after an entity-word, name, or literal
   head, `re{tag}` labels that mention with a document-scoped entity tag. A standalone `re{tag}`
@@ -630,6 +635,85 @@ All node ids are unique within the document and stable across recompilation.
 ```
 zo Ana kasatope ju lubiso.
 ```
+
+### 6.4 Logic-checker contract (bounded v0.1)
+
+A canonical AST MUST pass the bounded logic checker before translation
+rendering. The checker is deterministic and does not mutate its input; on
+success it yields a checked copy with auto-resolved reference resolutions
+filled in as `antecedent` targets. It MUST enforce:
+
+1. **Schema and canonical structure.** AST schema validation; document-wide
+   unique node ids; canonical modifier sorting/deduplication; flattened n-ary
+   coordination groups; clause-only top-level coordination and argument-only NP
+   coordination; valid lexicon version; existence and kind of antecedent
+   targets, time anchors, discourse-relation sentence units, and assumption
+   sentence scopes; no cyclic antecedent reference chains.
+2. **Lexemes and valency.** Predicate roots have predicate frames; lexeme
+   derivation chains type-check left-to-right and end in class `P` (event
+   predicate), `E` (entity head), `M` (modifier), or `A` (manner adjunct);
+   optional glosses match the lexicon. Event role keys equal the frame roles:
+   no forbidden roles, all required roles present and not `unspec` role slots,
+   all optional roles present with absent slots represented by an `unspec`
+   node of category `role`, manner realized only by a class-`A` adjunct word
+   (or an absent-role `unspec` slot), and adjunct-class heads forbidden in
+   non-manner roles. Reserved grammatical roots MUST NOT appear as entity-node
+   heads. Clusivity is non-`unspec` only on first-person plural references.
+3. **References and tags.** First/second person are deictic; explicit
+   `re{unresolved}` is accepted as an explicit-`unspec` outcome. Reflexives
+   resolve to the current event's subject-role argument (unless that argument
+   is an `unspec` slot); reciprocals require a plural subject-role argument
+   (plural entity/reference or multi-member group). Untagged third-person
+   pronouns resolve only when exactly one number-compatible document-tagged
+   entity from an earlier clause is accessible; zero candidates are dangling
+   errors and multiple candidates are ambiguous errors. Tags bind at the first
+   tagged `entity`/`name`/`literal` head mention in document order and are
+   document-scoped; later tied mentions are coreferential, and all concrete
+   attributes of the same tag must agree (`unspec` is compatible with any
+   concrete value). `re{tag}` references require a binding; missing bindings,
+   duplicate/ambiguous conflicts, invalid targets, and cycles fail.
+   `kaveso` is permitted only as exactly one unresolved question variable in a
+   `content_question`.
+4. **Scope and polarity.** `operator_scope` contains `"negation"` iff polarity
+   is `"negative"` and `"modality"` iff modality is not `"unspec"`, preserving
+   the semantic outer-to-inner order. Quantifier scope order is the
+   deterministic AST role rank of §4.4, independent of surface reordering.
+5. **Document-local contradictions.** Asserted clauses (top-level assertion
+   sentence units and members of asserted conjunctions; not questions,
+   commands, or disjunction members) are compared by event signature
+   (predicate root/derivations, all role argument signatures, tense, aspect).
+   Two asserted clauses with complementary operator formulas under classical
+   negation and modal duality (`¬◇P ≡ □¬P`), or both asserting `□P` and `□¬P`
+   under the bounded serial reading, are contradictions. Concrete
+   disagreements between mentions of the same tag are also contradictions.
+   Open-world inference is not checked.
+6. **`unspec` preservation.** Missing or `null` optional fields are schema
+   errors, never silently defaulted. Checked output MUST preserve every
+   `"unspec"` value and `unspec` node unchanged; only auto-resolved reference
+   resolutions are filled in.
+
+Implementation diagnostic codes and details are documented in
+[`../../logic.md`](../../logic.md).
+
+### 6.5 Optional solver export
+
+Export to an external solver is opt-in and never implicit. The reference
+implementation defines deterministic text adapters for:
+
+- **SMT-LIB 2 (`QF_UF`).** Uninterpreted `Arg` sort; predicate declarations per
+  predicate lexeme with frame role-rank arity; explicit argument constants
+  keyed by canonical semantic identity/tag/reference resolution; Boolean
+  `possible` and `necessary` uninterpreted predicates wrapping formulas per
+  `operator_scope`; assertions only for asserted clauses; `(check-sat)`.
+- **Prolog facts.** `arg/2`, `predicate/2`, `event/5`, and `asserted/2` facts
+  with `event/2`, `not/1`, `possible/1`, `necessary/1`, `and/1`, and `or/1`
+  formula terms.
+
+By default exporters require the bounded checker to pass; `unspec` values and
+`unspec` nodes remain explicit in exported output and are never defaulted.
+Optional Z3 invocation is provided when the optional `z3-solver` dependency is
+installed; otherwise it fails with a solver-unavailable error. External domain
+rules and results remain separate from the core AST and checker status.
 
 ## 7. Document Layer (v0.1 outline)
 

@@ -1,0 +1,80 @@
+{
+  "valid": [
+    { "text": "zo Ana kasatope ju lubiso." },
+    { "text": "zo Ana palatope ju lubiso." },
+    { "text": "zo Ana palatope ju lubiso bu zo Ana va ju salaso zi vivaro." },
+    { "text": "zo Ana kasatope ja nelalo belalo lubiso." },
+    { "text": "zo Ana kasatope la{你好}." },
+    { "text": "zo Ana kasatope ja lubisona re{book-1}." },
+    { "text": "zo Ana kasatope ja lubisona re{book-1}. zo Ana talatope ju lubisoni re{book-2}." },
+    { "text": "si bo kaveso zo Ana kasatope." },
+    { "text": "su zo Ana kasatope ju lubiso." },
+    { "text": "se zo Ana kasatope ju lubiso." },
+    { "text": "zo Ana talatope taviso re{unresolved}." },
+    { "text": "zo Ana talatope taviso re{deictic}." },
+    { "text": "zo Ana talatope zaluso." },
+    { "text": "li mirasoni talatope ziruso." },
+    { "text": "zo Ana re{person-1} kasatope ju lubiso. zo Ana talatope taviso." },
+    { "text": "zo Ana re{person-1} kasatope ju lubiso. zo Ana talatope taviso re{person-1}." },
+    { "text": "zo Ana re{person-1} talatope taviso re{person-1}." },
+    { "text": "ne mo zo Ana kasatope ju lubiso." },
+    { "text": "mo ne zo Ana kasatope ju lubiso." },
+    { "text": "ne mo zo Ana kasatope ju lubiso. po ne zo Ana kasatope ju lubiso." },
+    { "text": "he ye zo Ana kasatope ju lubiso." },
+    { "text": "su zo Ana kasatope ju lubiso. ne zo Ana kasatope ju lubiso." },
+    { "text": "zo Ana kasatope ju lubiso ze ne zo Ana kasatope ju lubiso." },
+    { "text": "mo zo Ana kasatope ju lubiso. mo ne zo Ana kasatope ju lubiso." },
+    { "text": "zo Ana kasatope ju lubiso. zo Ana talatope moluso!" }
+  ],
+  "invalid": [
+    { "text": "zo Ana talatope taviso.", "code": "dangling_reference" },
+    { "text": "zo Ana talatope taviso re{person-1}.", "code": "missing_tag_binding" },
+    { "text": "zo Ana talatope re{ghost}.", "code": "missing_tag_binding" },
+    { "text": "zo Ana re{p1} kasatope ju lubiso. zo Ana re{p2} talatope moluso. zo Ana talatope taviso.", "code": "ambiguous_reference" },
+    { "text": "zo Ana talatope ziruso.", "code": "invalid_reciprocal_antecedent" },
+    { "text": "zo Ana kasatope ju lubiso. ne zo Ana kasatope ju lubiso.", "code": "contradiction" },
+    { "text": "zo Ana kasatope ju lubiso za ne zo Ana kasatope ju lubiso.", "code": "contradiction" },
+    { "text": "ne mo zo Ana kasatope ju lubiso. mo zo Ana kasatope ju lubiso.", "code": "contradiction" },
+    { "text": "mo zo Ana kasatope ju lubiso. po ne zo Ana kasatope ju lubiso.", "code": "contradiction" },
+    { "text": "po zo Ana kasatope ju lubiso. mo ne zo Ana kasatope ju lubiso.", "code": "contradiction" },
+    { "text": "zo Ana kasatope ja lubisona re{book-1}. zo Ana talatope ju lubisoni re{book-1}.", "code": "tag_conflict" },
+    { "text": "zo Ana kasatope la{one} re{x}. zo Ana talatope la{two} re{x}.", "code": "tag_conflict" },
+    { "text": "zo Ana kasatope ja lubiso re{thing-1}. zo Ana talatope ju salaso re{thing-1}.", "code": "tag_conflict" }
+  ],
+  "invalid_with_metadata": [
+    {
+      "text": "zo Moskva re{city-1} kasatope ju lubiso. zo Moscou re{city-1} talatope moluso.",
+      "entity_table": {
+        "Moskva": {
+          "original": "Москва",
+          "script": "Cyrl",
+          "type": "place",
+          "gender": "unspec",
+          "transliteration": "unspec"
+        },
+        "Moscou": {
+          "original": "Moscou",
+          "script": "Latn",
+          "type": "place",
+          "gender": "unspec",
+          "transliteration": "unspec"
+        }
+      },
+      "code": "tag_conflict"
+    }
+  ],
+  "resolution_cases": [
+    {
+      "text": "zo Ana re{person-1} kasatope ju lubiso. zo Ana talatope taviso.",
+      "sentence_index": 1,
+      "role": "theme",
+      "expected_target_surface": "Ana"
+    },
+    {
+      "text": "zo Ana talatope zaluso.",
+      "sentence_index": 0,
+      "role": "theme",
+      "expected_target_surface": "Ana"
+    }
+  ]
+}

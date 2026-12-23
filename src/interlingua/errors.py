@@ -35,3 +35,19 @@ class CompilationError(ParseError):
 
 class ASTValidationError(InterlinguaError):
     """Raised when a compiled AST does not conform to the AST schema."""
+
+
+class LogicError(InterlinguaError):
+    """Raised when the bounded logic checker rejects an AST or document."""
+
+    def __init__(self, message: str, diagnostics: tuple[object, ...] = ()) -> None:
+        super().__init__(message)
+        self.diagnostics = diagnostics
+
+
+class SolverExportError(InterlinguaError):
+    """Raised when an AST cannot be exported to an external solver format."""
+
+
+class SolverUnavailableError(InterlinguaError):
+    """Raised when an optional external solver dependency is not installed."""
