@@ -1,0 +1,351 @@
+"""Tests for versioned lexicon data, schema, and loader validation."""
+
+from __future__ import annotations
+
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from interlingua import Lexicon, LexiconError, MorphologyEngine
+from tests.support import DATA_DIR
+
+LEXICON_DIR = DATA_DIR / "lexicon" / "v0.1"
+SCHEMA_DIR = DATA_DIR / "lexicon" / "schema"
+
+
+class DefaultLexiconTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.lexicon = Lexicon.load_default()
+        cls.engine = MorphologyEngine(cls.lexicon)
+
+    def test_metadata_and_counts(self) -> None:
+        self.assertEqual(self.lexicon.version, "v0.1")
+        self.assertEqual(self.lexicon.namespace, "sample")
+        self.assertEqual(len(self.lexicon.affixes), 28)
+        self.assertEqual(len(self.lexicon.particles), 45)
+        self.assertGreaterEqual(len(self.lexicon.roots), 15)
+
+    def test_normative_affix_inventory(self) -> None:
+        expected_word_classes = {"so": "E", "to": "P", "lo": "M", "ro": "A", "ko": "N"}
+        self.assertEqual(
+            {a.form: a.word_class for a in self.lexicon.word_class_by_suffix.values()},
+            expected_word_classes,
+        )
+        self.assertEqual(
+            {a.form: a.value for a in self.lexicon.number_by_suffix.values()},
+            {"na": "singular", "ni": "plural", "nu": "unspec"},
+        )
+        self.assertEqual(
+            {a.form: a.value for a in self.lexicon.tense_by_suffix.values()},
+            {"pa": "past", "pe": "present", "pi": "future", "pu": "unspec"},
+        )
+        self.assertEqual(
+            {a.form: a.value for a in self.lexicon.aspect_by_suffix.values()},
+            {
+                "ma": "perfective",
+                "me": "imperfective",
+                "mi": "habitual",
+                "mu": "unspec",
+            },
+        )
+        expected_derivations = {
+            "action": "da",
+            "actor": "de",
+            "result": "di",
+            "instrument": "do",
+            "place": "du",
+            "collective": "fa",
+            "opposite": "fe",
+            "diminutive": "fi",
+            "augmentative": "fo",
+            "resemblance": "fu",
+            "quality": "ga",
+            "member": "ge",
+        }
+        self.assertEqual(
+            {
+                op: entry.form
+                for op, entry in self.lexicon.derivation_by_operation.items()
+            },
+            expected_derivations,
+        )
+        expected_rules = {
+            "action": {("P", "E")},
+            "actor": {("P", "E")},
+            "result": {("P", "E")},
+            "instrument": {("P", "E")},
+            "place": {("P", "E")},
+            "collective": {("E", "E")},
+            "opposite": {("M", "M"), ("P", "P")},
+            "diminutive": {("E", "E"), ("M", "M")},
+            "augmentative": {("E", "E"), ("M", "M")},
+            "resemblance": {("E", "M")},
+            "quality": {("M", "E")},
+            "member": {("E", "E")},
+        }
+        for operation, expected in expected_rules.items():
+            with self.subTest(operation=operation):
+                self.assertEqual(
+                    set(self.lexicon.derivation_by_operation[operation].rules),
+                    expected,
+                )
+
+    def test_normative_particle_inventory(self) -> None:
+        expected_forms = {
+            # clause type, negation, modality, evidentiality, politeness
+            "su", "si", "se",
+            "ne",
+            "mo", "po", "no",
+            "he", "hi", "ho", "ha",
+            "ya", "ye", "yo", "yu",
+            # role markers and topic/focus
+            "be", "bo", "bu", "ba", "bi", "va", "ve", "vi", "vo", "vu",
+            "wa", "we", "zi",
+            "ta", "te",
+            # NP prefixes
+            "ra", "ri", "ru",
+            "ja", "ju", "ji",
+            "ka", "ki", "ku",
+            "li", "lu", "le",
+            # connectives and name marker
+            "za", "ze",
+            "zo",
+        }
+        self.assertEqual(set(self.lexicon.particles), expected_forms)
+        self.assertTrue(self.lexicon.particle("zo").category == "name_marker")
+        self.assertTrue(
+            set(self.lexicon.particles).isdisjoint(self.lexicon.suffix_forms)
+        )
+
+    def test_reserved_roots_are_grammatical_entities(self) -> None:
+        expected = {
+            "mira": "miraso",
+            "selu": "seluso",
+            "tavi": "taviso",
+            "zalu": "zaluso",
+            "ziru": "ziruso",
+            "kave": "kaveso",
+            "vesa": "vesaso",
+        }
+        for root_form, word in expected.items():
+            with self.subTest(root=root_form):
+                root = self.lexicon.root(root_form)
+                self.assertEqual(root.kind, "grammatical")
+                self.assertEqual(root.lexical_class, "E")
+                analysis = self.engine.analyze(word)
+                self.assertEqual(analysis.root.form, root_form)
+                self.assertEqual(analysis.word_class, "E")
+
+    def test_sample_root_examples_are_valid(self) -> None:
+        for root in self.lexicon.roots.values():
+            for example in root.examples:
+                with self.subTest(root=root.form, example=example):
+                    analysis = self.engine.analyze(example)
+                    self.assertEqual(analysis.root.form, root.form)
+
+    def test_predicate_frames(self) -> None:
+        kasa = self.lexicon.root("kasa")
+        self.assertIsNotNone(kasa.predicate_frame)
+        assert kasa.predicate_frame is not None
+        self.assertEqual(kasa.predicate_frame.subject_role, "agent")
+        self.assertEqual(kasa.predicate_frame.object_role, "patient")
+        self.assertEqual(kasa.predicate_frame.roles["agent"], "required")
+        self.assertEqual(kasa.predicate_frame.role_rank, ("agent", "patient"))
+
+    def test_schema_files_are_valid_json(self) -> None:
+        for name in ("affixes.schema.json", "particles.schema.json", "roots.schema.json"):
+            with self.subTest(schema=name):
+                path = SCHEMA_DIR / name
+                data = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    data["$schema"],
+                    "https://json-schema.org/draft/2020-12/schema",
+                )
+                self.assertIn("$id", data)
+                self.assertEqual(data["type"], "object")
+
+
+class LexiconValidationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.affixes_doc = json.loads(
+            (LEXICON_DIR / "affixes.json").read_text(encoding="utf-8")
+        )
+        self.particles_doc = json.loads(
+            (LEXICON_DIR / "particles.json").read_text(encoding="utf-8")
+        )
+        self.roots_doc = json.loads(
+            (LEXICON_DIR / "roots.json").read_text(encoding="utf-8")
+        )
+
+    def _lexicon(self, affixes=None, particles=None, roots=None) -> Lexicon:
+        return Lexicon.from_records(
+            version="v0.1",
+            namespace="sample",
+            affix_records=affixes if affixes is not None else self.affixes_doc["affixes"],
+            particle_records=particles
+            if particles is not None
+            else self.particles_doc["particles"],
+            root_records=roots if roots is not None else self.roots_doc["roots"],
+        )
+
+    def test_duplicate_affix_form_rejected(self) -> None:
+        affixes = copy.deepcopy(self.affixes_doc["affixes"])
+        duplicate = copy.deepcopy(affixes[0])
+        duplicate["word_class"] = "P"
+        affixes.append(duplicate)
+        with self.assertRaises(LexiconError):
+            self._lexicon(affixes=affixes)
+
+    def test_missing_affix_slot_rejected(self) -> None:
+        affixes = copy.deepcopy(self.affixes_doc["affixes"])
+        affixes = [a for a in affixes if a["form"] != "ge"]
+        with self.assertRaises(LexiconError):
+            self._lexicon(affixes=affixes)
+
+    def test_particle_suffix_collision_rejected(self) -> None:
+        particles = copy.deepcopy(self.particles_doc["particles"])
+        particles.append(
+            {"form": "so", "category": "role", "value": "x", "meaning": "collision"}
+        )
+        with self.assertRaises(LexiconError):
+            self._lexicon(particles=particles)
+
+    def test_duplicate_particle_rejected(self) -> None:
+        particles = copy.deepcopy(self.particles_doc["particles"])
+        particles.append(copy.deepcopy(particles[0]))
+        with self.assertRaises(LexiconError):
+            self._lexicon(particles=particles)
+
+    def test_unknown_particle_category_rejected(self) -> None:
+        particles = copy.deepcopy(self.particles_doc["particles"])
+        particles[0]["category"] = "mood"
+        with self.assertRaises(LexiconError):
+            self._lexicon(particles=particles)
+
+    def test_bad_suffix_syllable_rejected(self) -> None:
+        affixes = copy.deepcopy(self.affixes_doc["affixes"])
+        affixes[0]["form"] = "sh"
+        with self.assertRaises(LexiconError):
+            self._lexicon(affixes=affixes)
+
+    def test_duplicate_root_rejected(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots.append(copy.deepcopy(roots[0]))
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_root_ending_in_bound_suffix_rejected(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots.append(
+            {
+                "form": "lubiso",
+                "lexical_class": "E",
+                "kind": "content",
+                "gloss": "bad root ending in suffix",
+            }
+        )
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_four_syllable_root_rejected(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots.append(
+            {
+                "form": "kasalubi",
+                "lexical_class": "E",
+                "kind": "content",
+                "gloss": "too long",
+            }
+        )
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_grammatical_root_must_be_class_e(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots[-1]["lexical_class"] = "M"
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_invalid_derivation_rule_rejected(self) -> None:
+        affixes = copy.deepcopy(self.affixes_doc["affixes"])
+        for affix in affixes:
+            if affix.get("operation") == "action":
+                affix["rules"] = [{"from": "Q", "to": "E"}]
+        with self.assertRaises(LexiconError):
+            self._lexicon(affixes=affixes)
+
+    def test_unknown_root_field_rejected(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots[0]["extra"] = "nope"
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_invalid_predicate_frame_rejected(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots[0]["predicate_frame"]["roles"] = {"agent": "required"}
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_predicate_frame_only_on_predicate_content_root(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots[1]["predicate_frame"] = {
+            "subject_role": "agent",
+            "object_role": "patient",
+            "roles": {"agent": "required", "patient": "required"},
+            "role_rank": ["agent", "patient"],
+        }
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_version_mismatch_between_files_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            root_doc = copy.deepcopy(self.roots_doc)
+            root_doc["lexicon_version"] = "v0.2"
+            (directory / "affixes.json").write_text(
+                json.dumps(self.affixes_doc), encoding="utf-8"
+            )
+            (directory / "particles.json").write_text(
+                json.dumps(self.particles_doc), encoding="utf-8"
+            )
+            (directory / "roots.json").write_text(
+                json.dumps(root_doc), encoding="utf-8"
+            )
+            with self.assertRaises(LexiconError):
+                Lexicon.load(directory)
+
+    def test_missing_file_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(LexiconError):
+                Lexicon.load(tmp)
+
+    def test_custom_three_syllable_root_and_maximum_word(self) -> None:
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots.append(
+            {
+                "form": "paluka",
+                "lexical_class": "P",
+                "kind": "content",
+                "gloss": "sample three-syllable root",
+            }
+        )
+        lexicon = self._lexicon(roots=roots)
+        engine = MorphologyEngine(lexicon)
+        word = engine.generate(
+            "paluka",
+            derivations=["opposite", "opposite"],
+            tense="present",
+            aspect="imperfective",
+        )
+        self.assertEqual(word, "palukafefetopeme")
+        analysis = engine.analyze(word)
+        self.assertEqual(analysis.root.form, "paluka")
+        self.assertEqual(len(analysis.derivations), 2)
+        self.assertEqual(len(word), 16)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:interlingua:lexicon:roots:0.1",
+  "title": "Interlingua lexicon root data (v0.1 schema)",
+  "description": "Versioned root records. Content roots in the sample lexicon are illustrative and non-normative; the reserved grammatical roots are closed-class entries.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lexicon_version", "namespace", "roots"],
+  "properties": {
+    "lexicon_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+$"
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "roots": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/root" }
+    }
+  },
+  "$defs": {
+    "word_class": { "enum": ["E", "P", "M", "A", "N"] },
+    "role_name": {
+      "enum": [
+        "agent",
+        "patient",
+        "theme",
+        "recipient",
+        "experiencer",
+        "instrument",
+        "location",
+        "time",
+        "cause",
+        "purpose",
+        "comitative",
+        "source",
+        "goal",
+        "manner"
+      ]
+    },
+    "predicate_frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subject_role", "object_role", "roles", "role_rank"],
+      "properties": {
+        "subject_role": { "$ref": "#/$defs/role_name" },
+        "object_role": { "$ref": "#/$defs/role_name" },
+        "roles": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/role_name" },
+          "additionalProperties": { "enum": ["required", "optional"] }
+        },
+        "role_rank": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/role_name" }
+        }
+      }
+    },
+    "root": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["form", "lexical_class", "kind", "gloss"],
+      "properties": {
+        "form": { "type": "string", "pattern": "^[a-z]+$", "minLength": 2 },
+        "lexical_class": { "$ref": "#/$defs/word_class" },
+        "kind": { "enum": ["content", "grammatical"] },
+        "gloss": { "type": "string", "minLength": 1 },
+        "examples": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z]+$", "minLength": 2 }
+        },
+        "predicate_frame": { "$ref": "#/$defs/predicate_frame" }
+      }
+    }
+  }
+}

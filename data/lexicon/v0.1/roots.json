@@ -1,0 +1,130 @@
+{
+  "lexicon_version": "v0.1",
+  "namespace": "sample",
+  "roots": [
+    {
+      "form": "kasa",
+      "lexical_class": "P",
+      "kind": "content",
+      "gloss": "write",
+      "examples": ["kasato", "kasatope", "kasatopeme", "kasadeso", "kasadaso"],
+      "predicate_frame": {
+        "subject_role": "agent",
+        "object_role": "patient",
+        "roles": { "agent": "required", "patient": "required" },
+        "role_rank": ["agent", "patient"]
+      }
+    },
+    {
+      "form": "lubi",
+      "lexical_class": "E",
+      "kind": "content",
+      "gloss": "book",
+      "examples": ["lubiso", "lubisoni", "lubisonu"]
+    },
+    {
+      "form": "molu",
+      "lexical_class": "E",
+      "kind": "content",
+      "gloss": "water",
+      "examples": ["moluso"]
+    },
+    {
+      "form": "nela",
+      "lexical_class": "M",
+      "kind": "content",
+      "gloss": "good",
+      "examples": ["nelalo", "nelafelo"]
+    },
+    {
+      "form": "sala",
+      "lexical_class": "E",
+      "kind": "content",
+      "gloss": "house",
+      "examples": ["salaso"]
+    },
+    {
+      "form": "tala",
+      "lexical_class": "P",
+      "kind": "content",
+      "gloss": "see",
+      "examples": ["talato", "talatope"],
+      "predicate_frame": {
+        "subject_role": "experiencer",
+        "object_role": "theme",
+        "roles": { "experiencer": "required", "theme": "required" },
+        "role_rank": ["experiencer", "theme"]
+      }
+    },
+    {
+      "form": "bela",
+      "lexical_class": "M",
+      "kind": "content",
+      "gloss": "big",
+      "examples": ["belalo"]
+    },
+    {
+      "form": "hala",
+      "lexical_class": "P",
+      "kind": "content",
+      "gloss": "say",
+      "examples": ["halato"],
+      "predicate_frame": {
+        "subject_role": "agent",
+        "object_role": "theme",
+        "roles": { "agent": "required", "theme": "required" },
+        "role_rank": ["agent", "theme"]
+      }
+    },
+
+    {
+      "form": "mira",
+      "lexical_class": "E",
+      "kind": "grammatical",
+      "gloss": "first-person pronoun (speaker)",
+      "examples": ["miraso", "mirasoni"]
+    },
+    {
+      "form": "selu",
+      "lexical_class": "E",
+      "kind": "grammatical",
+      "gloss": "second-person pronoun (addressee)",
+      "examples": ["seluso", "selusoni"]
+    },
+    {
+      "form": "tavi",
+      "lexical_class": "E",
+      "kind": "grammatical",
+      "gloss": "third-person pronoun",
+      "examples": ["taviso", "tavisoni"]
+    },
+    {
+      "form": "zalu",
+      "lexical_class": "E",
+      "kind": "grammatical",
+      "gloss": "reflexive pronoun (\"self\")",
+      "examples": ["zaluso"]
+    },
+    {
+      "form": "ziru",
+      "lexical_class": "E",
+      "kind": "grammatical",
+      "gloss": "reciprocal pronoun (\"each other\")",
+      "examples": ["ziruso"]
+    },
+    {
+      "form": "kave",
+      "lexical_class": "E",
+      "kind": "grammatical",
+      "gloss": "interrogative pronoun (\"who/what/which\")",
+      "examples": ["kaveso"]
+    },
+    {
+      "form": "vesa",
+      "lexical_class": "E",
+      "kind": "grammatical",
+      "gloss": "explicitly unspecified entity",
+      "examples": ["vesaso"]
+    }
+  ]
+}

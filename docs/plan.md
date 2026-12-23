@@ -1,6 +1,6 @@
 # Interlingua Design Plan (working name)
 
-Status: Phase 0 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
+Status: Phases 0–1 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
 
 ## 1. Purpose and Scope
 
@@ -267,6 +267,8 @@ Record the resolved design decisions (this document), draft a short specificatio
 Implement the native ASCII phonology/word validator, `y`/`j` consonant mapping and dropped `/x/`, structural name and quoted-literal parsing with Unicode preservation, transliteration-to-original mapping, root/affix schema, and a morphology engine that generates and validates forms and enforces the suffix/particle boundary.
 
 *Exit criteria:* 100% of conformance cases pass; sample lexicon and sample sentences are readable and valid; native words are ASCII; Unicode names and quoted literals round-trip without loss.
+
+*Status:* **Complete (2026-12-23).** Reference implementation in `src/interlingua/` (`phonology.py`, `structures.py`, `lexer.py`, `lexicon.py`, `morphology.py`); versioned sample lexicon and JSON Schemas in `data/lexicon/`; sample sentences in `data/corpora/samples/v0.1/`; conformance fixtures in `tests/conformance/` and tests under `tests/` (run with `PYTHONPATH=src python3 -m unittest discover -s tests -t . -v`).
 
 ### Phase 2 — Grammar and Parser
 Write the Lark grammar with canonical SVO order and explicit role marking for reordered arguments and ambiguous adjuncts, build the deterministic parser, and implement syntax-tree-to-canonical-AST compilation. Add positive/negative conformance tests including ambiguity and reordering-normalization checks.

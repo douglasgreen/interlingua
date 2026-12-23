@@ -1,0 +1,38 @@
+{
+  "lexicon_version": "v0.1",
+  "namespace": "sample",
+  "affixes": [
+    { "form": "so", "category": "word_class", "word_class": "E", "meaning": "entity / noun word" },
+    { "form": "to", "category": "word_class", "word_class": "P", "meaning": "predicate / event word" },
+    { "form": "lo", "category": "word_class", "word_class": "M", "meaning": "attributive modifier word" },
+    { "form": "ro", "category": "word_class", "word_class": "A", "meaning": "clause adjunct word" },
+    { "form": "ko", "category": "word_class", "word_class": "N", "meaning": "number, quantity, or unit word" },
+
+    { "form": "na", "category": "number", "value": "singular", "meaning": "singular" },
+    { "form": "ni", "category": "number", "value": "plural", "meaning": "plural" },
+    { "form": "nu", "category": "number", "value": "unspec", "meaning": "explicit unspecified number" },
+
+    { "form": "pa", "category": "tense", "value": "past", "meaning": "past" },
+    { "form": "pe", "category": "tense", "value": "present", "meaning": "present" },
+    { "form": "pi", "category": "tense", "value": "future", "meaning": "future" },
+    { "form": "pu", "category": "tense", "value": "unspec", "meaning": "explicit unspecified tense" },
+
+    { "form": "ma", "category": "aspect", "value": "perfective", "meaning": "perfective / completed" },
+    { "form": "me", "category": "aspect", "value": "imperfective", "meaning": "imperfective / progressive" },
+    { "form": "mi", "category": "aspect", "value": "habitual", "meaning": "habitual" },
+    { "form": "mu", "category": "aspect", "value": "unspec", "meaning": "explicit unspecified aspect" },
+
+    { "form": "da", "category": "derivation", "operation": "action", "rules": [ { "from": "P", "to": "E" } ], "meaning": "action/event" },
+    { "form": "de", "category": "derivation", "operation": "actor", "rules": [ { "from": "P", "to": "E" } ], "meaning": "actor/agent" },
+    { "form": "di", "category": "derivation", "operation": "result", "rules": [ { "from": "P", "to": "E" } ], "meaning": "result/product" },
+    { "form": "do", "category": "derivation", "operation": "instrument", "rules": [ { "from": "P", "to": "E" } ], "meaning": "instrument" },
+    { "form": "du", "category": "derivation", "operation": "place", "rules": [ { "from": "P", "to": "E" } ], "meaning": "place" },
+    { "form": "fa", "category": "derivation", "operation": "collective", "rules": [ { "from": "E", "to": "E" } ], "meaning": "collective/group" },
+    { "form": "fe", "category": "derivation", "operation": "opposite", "rules": [ { "from": "M", "to": "M" }, { "from": "P", "to": "P" } ], "meaning": "opposite" },
+    { "form": "fi", "category": "derivation", "operation": "diminutive", "rules": [ { "from": "E", "to": "E" }, { "from": "M", "to": "M" } ], "meaning": "diminutive" },
+    { "form": "fo", "category": "derivation", "operation": "augmentative", "rules": [ { "from": "E", "to": "E" }, { "from": "M", "to": "M" } ], "meaning": "augmentative" },
+    { "form": "fu", "category": "derivation", "operation": "resemblance", "rules": [ { "from": "E", "to": "M" } ], "meaning": "resemblance (\"like X\")" },
+    { "form": "ga", "category": "derivation", "operation": "quality", "rules": [ { "from": "M", "to": "E" } ], "meaning": "abstract quality/state" },
+    { "form": "ge", "category": "derivation", "operation": "member", "rules": [ { "from": "E", "to": "E" } ], "meaning": "member/part of a collective" }
+  ]
+}

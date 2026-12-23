@@ -1,0 +1,140 @@
+{
+  "literal_valid": [
+    { "token": "la{Schadenfreude}", "text": "Schadenfreude" },
+    { "token": "la{你好}", "text": "你好" },
+    { "token": "la{a \\} b}", "text": "a } b" },
+    { "token": "la{a \\\\ b}", "text": "a \\ b" },
+    { "token": "la{line\\nbreak}", "text": "line\\nbreak" },
+    { "token": "la{}", "text": "" },
+    { "token": "la{ spaced }", "text": " spaced " },
+    { "token": "la{\\}}", "text": "}" },
+    { "token": "la{\\\\}", "text": "\\" },
+    { "token": "la{مرحبا بالعالم}", "text": "مرحبا بالعالم" }
+  ],
+  "literal_invalid": [
+    { "token": "la{unclosed", "reason": "unterminated" },
+    { "token": "la{a\nb}", "reason": "line break forbidden" },
+    { "token": "la{a\rb}", "reason": "line break forbidden" },
+    { "token": "la{trailing\\}", "reason": "escaped closing brace leaves literal unterminated" },
+    { "token": "la{x}y", "reason": "trailing content after closing brace" },
+    { "token": "la", "reason": "missing brace" },
+    { "token": "la{x", "reason": "unterminated" },
+    { "token": "xla{x}", "reason": "wrong introducer" }
+  ],
+  "literal_roundtrip_texts": [
+    "Schadenfreude",
+    "你好",
+    "مرحبا بالعالم",
+    "a } b",
+    "a \\ b",
+    "}",
+    "\\",
+    "\\}",
+    "a\\}b",
+    " line with spaces ",
+    "{}",
+    "line\\nbreak"
+  ],
+  "name_valid": [
+    "Ana",
+    "O'Brien",
+    "U.S.A",
+    "東京",
+    "New-York",
+    "São-Paulo",
+    "中国-北京",
+    "Zoë",
+    "A.B.C",
+    "123",
+    "A1-B2",
+    "Москва",
+    "القاهرة",
+    "Cafe\u0301",
+    "A.B'C-D"
+  ],
+  "name_invalid": [
+    { "token": "", "reason": "empty" },
+    { "token": "-Ana", "reason": "leading hyphen" },
+    { "token": "Ana-", "reason": "trailing hyphen" },
+    { "token": "Ana--Bob", "reason": "double hyphen" },
+    { "token": "Ana''B", "reason": "unterminated apostrophe sequence" },
+    { "token": "Ana..B", "reason": "trailing punctuation not part of atom" },
+    { "token": "Ana/Bob", "reason": "slash forbidden" },
+    { "token": "Ana Bob", "reason": "space forbidden inside token" },
+    { "token": "Ana_1", "reason": "underscore forbidden" },
+    { "token": "Ana!", "reason": "punctuation forbidden" },
+    { "token": "Ana,Bob", "reason": "comma forbidden" },
+    { "token": "'Ana", "reason": "leading apostrophe" },
+    { "token": ".Ana", "reason": "leading dot" },
+    { "token": "Ana@Bob", "reason": "at sign forbidden" }
+  ],
+  "footnote_definition_valid": [
+    {
+      "line": "[^n-moskva]: original=Москва; script=Cyrl; type=place; gender=unspec; transliteration=unspec",
+      "slug": "moskva",
+      "fields": {
+        "original": "Москва",
+        "script": "Cyrl",
+        "type": "place",
+        "gender": "unspec",
+        "transliteration": "unspec"
+      }
+    },
+    {
+      "line": "[^n-ana]: original=Ana",
+      "slug": "ana",
+      "fields": {
+        "original": "Ana",
+        "script": "unspec",
+        "type": "unspec",
+        "gender": "unspec",
+        "transliteration": "unspec"
+      }
+    },
+    {
+      "line": "[^n-ny]: original = New York ; script=Latn; type=place; gender=unspec; transliteration=x-system;",
+      "slug": "ny",
+      "fields": {
+        "original": "New York",
+        "script": "Latn",
+        "type": "place",
+        "gender": "unspec",
+        "transliteration": "x-system"
+      }
+    }
+  ],
+  "footnote_definition_invalid": [
+    "[^n-x]: script=Cyrl",
+    "[^n-x]: original=",
+    "[^n-x]: original=X; script=cyrl",
+    "[^n-x]: original=X; script=Latin",
+    "[^n-x]: original=X; type=city",
+    "[^n-x]: original=X; gender=male",
+    "[^n-x]: original=X; foo=bar",
+    "[^n-x]: original=X; nonsense",
+    "[^n-x]: original=X; original=Y",
+    "[^n-x] original=X",
+    "[^n-]: original=X",
+    "[^n-bad slug]: original=X",
+    "not a footnote"
+  ],
+  "ref_tag_valid": [
+    "re{deictic}",
+    "re{unresolved}",
+    "re{a}",
+    "re{entity-1}",
+    "re{a1-b2}",
+    "re{ana}"
+  ],
+  "ref_tag_invalid": [
+    { "token": "re{}", "reason": "empty tag" },
+    { "token": "re{1a}", "reason": "must start with lowercase letter" },
+    { "token": "re{A}", "reason": "uppercase not allowed" },
+    { "token": "re{-a}", "reason": "leading hyphen" },
+    { "token": "re{a_b}", "reason": "underscore not allowed" },
+    { "token": "re{a b}", "reason": "space not allowed" },
+    { "token": "re{a", "reason": "unterminated" },
+    { "token": "re{a\nb}", "reason": "line break forbidden" },
+    { "token": "re{a}x", "reason": "trailing content" }
+  ]
+}

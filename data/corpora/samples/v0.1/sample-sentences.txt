@@ -1,0 +1,8 @@
+zo Ana kasatope ju lubiso.
+zo Ana kasatope ja nelalo lubiso.
+zo Ana kasatope la{你好}.
+zo Ana kasatope la{a \} b}.
+zo Moskva[^n-moskva] kasatope ju lubiso.
+zo São-Paulo[^n-sao-paulo] kasatope la{Schadenfreude}.
+[^n-moskva]: original=Москва; script=Cyrl; type=place; gender=unspec; transliteration=unspec
+[^n-sao-paulo]: original=São Paulo; script=Latn; type=place; gender=unspec; transliteration=unspec

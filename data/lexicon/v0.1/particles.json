@@ -1,0 +1,63 @@
+{
+  "lexicon_version": "v0.1",
+  "namespace": "sample",
+  "particles": [
+    { "form": "su", "category": "clause_type", "value": "polar_question", "meaning": "polar yes/no question" },
+    { "form": "si", "category": "clause_type", "value": "content_question", "meaning": "content question" },
+    { "form": "se", "category": "clause_type", "value": "command", "meaning": "command/imperative" },
+
+    { "form": "ne", "category": "negation", "value": "negative", "meaning": "clause negation" },
+
+    { "form": "mo", "category": "modality", "value": "possible", "meaning": "possible" },
+    { "form": "po", "category": "modality", "value": "necessary", "meaning": "necessary" },
+    { "form": "no", "category": "modality", "value": "unspec", "meaning": "explicit unspecified modality" },
+
+    { "form": "he", "category": "evidentiality", "value": "witnessed", "meaning": "witnessed / direct" },
+    { "form": "hi", "category": "evidentiality", "value": "hearsay", "meaning": "hearsay" },
+    { "form": "ho", "category": "evidentiality", "value": "inferred", "meaning": "inferred" },
+    { "form": "ha", "category": "evidentiality", "value": "unspec", "meaning": "explicit unspecified evidentiality" },
+
+    { "form": "ya", "category": "politeness", "value": "informal", "meaning": "informal/plain" },
+    { "form": "ye", "category": "politeness", "value": "formal", "meaning": "formal/polite" },
+    { "form": "yo", "category": "politeness", "value": "honorific", "meaning": "honorific/elevated" },
+    { "form": "yu", "category": "politeness", "value": "unspec", "meaning": "explicit unspecified politeness" },
+
+    { "form": "be", "category": "role", "value": "subject", "meaning": "displaced core subject" },
+    { "form": "bo", "category": "role", "value": "object", "meaning": "displaced core object" },
+    { "form": "bu", "category": "role", "value": "recipient", "meaning": "recipient" },
+    { "form": "ba", "category": "role", "value": "experiencer", "meaning": "experiencer" },
+    { "form": "bi", "category": "role", "value": "instrument", "meaning": "instrument" },
+    { "form": "va", "category": "role", "value": "location", "meaning": "location" },
+    { "form": "ve", "category": "role", "value": "time", "meaning": "time" },
+    { "form": "vi", "category": "role", "value": "cause", "meaning": "cause" },
+    { "form": "vo", "category": "role", "value": "purpose", "meaning": "purpose" },
+    { "form": "vu", "category": "role", "value": "comitative", "meaning": "comitative" },
+    { "form": "wa", "category": "role", "value": "source", "meaning": "source" },
+    { "form": "we", "category": "role", "value": "goal", "meaning": "goal" },
+    { "form": "zi", "category": "role", "value": "manner", "meaning": "manner" },
+
+    { "form": "ta", "category": "topic_focus", "value": "topic", "meaning": "topic (surface order only)" },
+    { "form": "te", "category": "topic_focus", "value": "focus", "meaning": "focus (surface order only)" },
+
+    { "form": "ra", "category": "quantifier", "value": "existential", "meaning": "existential (\"some\")" },
+    { "form": "ri", "category": "quantifier", "value": "universal", "meaning": "universal (\"every/all\")" },
+    { "form": "ru", "category": "quantifier", "value": "unspec", "meaning": "explicit unspecified quantifier" },
+
+    { "form": "ja", "category": "definiteness", "value": "definite", "meaning": "definite" },
+    { "form": "ju", "category": "definiteness", "value": "indefinite", "meaning": "indefinite" },
+    { "form": "ji", "category": "definiteness", "value": "unspec", "meaning": "explicit unspecified definiteness" },
+
+    { "form": "ka", "category": "countability", "value": "count", "meaning": "count" },
+    { "form": "ki", "category": "countability", "value": "mass", "meaning": "mass" },
+    { "form": "ku", "category": "countability", "value": "unspec", "meaning": "explicit unspecified countability" },
+
+    { "form": "li", "category": "clusivity", "value": "inclusive", "meaning": "inclusive" },
+    { "form": "lu", "category": "clusivity", "value": "exclusive", "meaning": "exclusive" },
+    { "form": "le", "category": "clusivity", "value": "unspec", "meaning": "explicit unspecified clusivity" },
+
+    { "form": "za", "category": "connective", "value": "conjunction", "meaning": "conjunction (\"and\")" },
+    { "form": "ze", "category": "connective", "value": "disjunction", "meaning": "disjunction (\"or\")" },
+
+    { "form": "zo", "category": "name_marker", "value": "name", "meaning": "proper-name structural marker" }
+  ]
+}
