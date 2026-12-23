@@ -326,7 +326,11 @@ def parse_name_footnote_definition(line: str) -> tuple[str, NameMapping]:
 
     if not isinstance(line, str):
         raise StructuralError("footnote definition must be a string")
-    without_trailing_eol = line.rstrip("\r\n")
+    without_trailing_eol = line
+    if without_trailing_eol.endswith("\r\n"):
+        without_trailing_eol = without_trailing_eol[:-2]
+    elif without_trailing_eol.endswith(("\r", "\n")):
+        without_trailing_eol = without_trailing_eol[:-1]
     if _has_line_break(without_trailing_eol):
         raise StructuralError("name footnote definition must be a single line")
     stripped = without_trailing_eol.strip()

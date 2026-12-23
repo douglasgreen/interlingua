@@ -30,16 +30,19 @@ phonological and cross-file constraints: one-syllable suffixes and particles,
 unique forms, particle/suffix disjointness, complete and disjoint suffix slots
 and particle `(category, value)` slots with spec v0.1 values, root shape limits
 (1–3 syllables and a final syllable that is not a bound suffix), valid predicate
-frames, and the closed reserved-root rule: exactly the seven roots `mira`,
-`selu`, `tavi`, `zalu`, `ziru`, `kave`, `vesa` have `kind: "grammatical"`, and
-those seven roots must have `kind: "grammatical"`, `lexical_class: "E"`, and no
-`predicate_frame`, and canonical `predicate_frame.role_rank` order
-(`[subject_role, object_role]` followed by the frame's remaining roles in
-`ROLE_NAMES` order `agent, patient, theme, recipient, experiencer, instrument,
-location, time, cause, purpose, comitative, source, goal, manner`, omitting the
-two core roles). The same checks apply whether a `Lexicon` is built from JSON
-records/files or constructed directly from `RootEntry`/`AffixEntry`/`ParticleEntry`
-objects.
+frames, and the closed reserved-root rule: all seven reserved roots `mira`,
+`selu`, `tavi`, `zalu`, `ziru`, `kave`, `vesa` must be present with
+`kind: "grammatical"`, `lexical_class: "E"`, and no `predicate_frame`, and no
+other root may use `kind: "grammatical"`. Every predicate-frame role must also
+be surface-realizable: it is either `subject_role`, `object_role`, or one of
+the roles with a dedicated role particle (v0.1 therefore rejects oblique
+`agent`, `patient`, or `theme` roles); `predicate_frame.role_rank` must follow
+canonical scope order (`[subject_role, object_role]` followed by the frame's
+remaining roles in `ROLE_NAMES` order `agent, patient, theme, recipient,
+experiencer, instrument, location, time, cause, purpose, comitative, source,
+goal, manner`, omitting the two core roles). The same checks apply whether a
+`Lexicon` is built from JSON records/files or constructed directly from
+`RootEntry`/`AffixEntry`/`ParticleEntry` objects.
 
 ## Versioning and namespaces
 

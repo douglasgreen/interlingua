@@ -321,7 +321,11 @@ Permitted semantic role labels are the closed set:
 A clause is valid only if every role permitted by the frame occurs at most once and every required
 role occurs exactly once. Roles not permitted by the frame are rejected. An optional role that is
 not expressed compiles to an `unspec` role node in the AST; an explicitly unspecified argument is
-written with the reserved entity word `vesaso` (§3.3).
+written with the reserved entity word `vesaso` (§3.3). Every frame role MUST be surface-realizable:
+it must be either `subject_role`, `object_role`, or a role with a dedicated role particle in the
+table below. In v0.1 the oblique roles `agent`, `patient`, and `theme` have no role particles, so
+lexicons MUST NOT put them in a frame as non-core roles (they are expressible only as
+`subject_role` / `object_role` or via the displaced core markers `be` / `bo`).
 
 **Role-marked phrases.** A marked phrase is an unmarked NP prefixed by a role particle, optionally
 preceded by a topic or focus particle:
@@ -456,7 +460,8 @@ Example: `ja nelalo lubiso` = "the good book". `nelalo` is M from `nela` ("good"
     explicit-`unspec` outcome, not an error. An untagged dangling or ambiguous reference is an
     error.
   The bounded accessibility rule is specified in §6.4: reflexives resolve to the event subject
-  role, reciprocals require a plural subject role, and untagged third-person pronouns resolve
+  role, reciprocals require a plural subject role (a plural entity/reference or a multi-member
+  conjunction group, not a disjunction group), and untagged third-person pronouns resolve
   only when exactly one number-compatible document-tagged entity from an earlier clause is
   accessible.
 - **Reference tags.** A tag has form `re{<tag>}` with `<tag>` matching `[a-z][a-z0-9-]*`, except
@@ -638,7 +643,8 @@ JSON document:
 - **`reference`**: unique `id`; `source` (`pronoun` with pronoun kind or `tag` with tag value);
   `number`; `clusivity`; `resolution` object with `kind`:
   - `antecedent` + `target` (referent node id: an `entity`, `name`, `literal`, `reference`, or
-    `group` node — never an `unspec`, `time`, `quantity`, `proposition`, or clause node),
+    argument-only `group` node — never an `unspec`, `time`, `quantity`, `proposition`, or
+    clause node, including a clause-coordination `group`),
   - `deictic` + `person` (`first`/`second`),
   - `tag` + `tag`,
   - `unresolved` + `explicit` boolean (`true` only for an explicit `re{unresolved}` marker or
@@ -730,8 +736,9 @@ success, no `reference` in the checked copy retains `unresolved` with
    non-interrogative pronoun as an explicit-`unspec` outcome. Reflexives resolve
    to the current event's subject-role argument when it is a valid referential
    antecedent target (otherwise `dangling_reference`); reciprocals resolve to a
-   plural, referential subject-role argument (plural entity/reference or
-   multi-member group). Explicitly supplied `antecedent` resolutions are
+   plural, referential subject-role argument (plural entity/reference or a
+   multi-member conjunction group; a disjunction group is not plural).
+   Explicitly supplied `antecedent` resolutions are
    validated by the same pronoun constraints: reflexive target MUST be the
    subject-role argument, reciprocal target MUST be the plural subject-role
    argument, and third-person antecedent target MUST be number-compatible.
@@ -759,7 +766,12 @@ success, no `reference` in the checked copy retains `unresolved` with
    (predicate root/derivations, all role argument signatures, tense, aspect).
    Reference arguments that resolve via `antecedent` or `tag` to an entity/name/
    literal share that target's argument signature (references are unwrapped).
-   Explicitly unresolved references (`unresolved` resolution) and distinct
+   Tagged `entity`/`name`/`literal` head mentions share tag-based argument
+   identity `("tag", tag)` matching solver-export term identity: same-tag
+   mentions have the same signature regardless of mention-level
+   `definiteness`/`quantifier`/modifier differences, while distinct tags remain
+   distinct even with identical descriptions. Untagged mentions use descriptive
+   signatures. Explicitly unresolved references (`unresolved` resolution) and distinct
    non-`role` `unspec` nodes such as `vesaso` have per-occurrence identity and
    are NOT assumed coreferential with one another; absent optional `category:
    "role"` slots have a shared per-role placeholder signature so omitted
@@ -801,6 +813,9 @@ implementation defines deterministic text adapters for:
 - **Prolog facts.** `arg/2`, `predicate/2`, `event/5`, and `asserted/2` facts
   with `event/2`, `not/1`, `possible/1`, `necessary/1`, `and/1`, and `or/1`
   formula terms, following the same asserted-conjunction/disjunction rules.
+  Optional domain `extra_clauses` (Prolog clause strings) are appended after
+  the generated facts; `docs/logic.md` includes a minimal reference `prove/1`
+  interpreter for the exported formula terms.
 
 By default exporters require the bounded checker to pass (`check=True`);
 `unspec` values and `unspec` nodes remain explicit in exported output and are

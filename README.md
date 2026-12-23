@@ -43,6 +43,9 @@ python3 -m pip install .
 
 # Optional Z3 integration for solve_with_z3:
 python3 -m pip install -e '.[solvers]'
+
+# Development extras (Z3 + jsonschema schema-parity tests + Ruff):
+python3 -m pip install -e '.[dev]'
 ```
 
 Note for contributors: canonical grammar and data files live once in `grammar/`,
@@ -87,11 +90,17 @@ solver export details, and bounded limitations.
 
 Tests use Python's standard `unittest` framework and do not require any third-party
 test runner (Z3-dependent tests run when `z3-solver` is installed and skip cleanly
-otherwise):
+otherwise; optional `jsonschema` parity tests skip unless the `dev` extra is
+installed):
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -t . -q
+ruff check src tests setup.py   # with the dev extra installed
 ```
+
+CI (`.github/workflows/ci.yml`) runs the suite on Python 3.11–3.13 with and
+without Z3, runs the dev-extras lint/parity suite, and smoke-tests wheels built
+directly and from the sdist outside the checkout.
 
 ## License
 

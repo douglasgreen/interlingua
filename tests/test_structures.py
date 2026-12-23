@@ -291,6 +291,12 @@ class StructureRegressionTests(unittest.TestCase):
             "[^n-a]: original=X\n"
         )
         self.assertEqual((slug, mapping.original), ("a", "X"))
+        slug, mapping = parse_name_footnote_definition(
+            "[^n-a]: original=X\r\n"
+        )
+        self.assertEqual((slug, mapping.original), ("a", "X"))
+        with self.assertRaises(StructuralError):
+            parse_name_footnote_definition("[^n-a]: original=X\n\n")
         with self.assertRaises(StructuralError):
             parse_name_footnote_definitions(123)
 

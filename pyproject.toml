@@ -14,6 +14,18 @@ dependencies = ["lark>=1.1"]
 
 [project.optional-dependencies]
 solvers = ["z3-solver>=4.12"]
+dev = [
+  "z3-solver>=4.12",
+  "jsonschema>=4.18",
+  "ruff>=0.6",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

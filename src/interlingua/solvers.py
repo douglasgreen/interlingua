@@ -474,6 +474,26 @@ def _validate_extra_assertions(extra_assertions: Iterable[str]) -> list[str]:
     return cleaned
 
 
+def _validate_extra_clauses(extra_clauses: Iterable[str]) -> list[str]:
+    if isinstance(extra_clauses, (str, bytes)):
+        raise SolverExportError(
+            "extra_clauses must be an iterable of Prolog clause strings, "
+            "not a single string"
+        )
+    try:
+        items = list(extra_clauses)
+    except TypeError as exc:
+        raise SolverExportError("extra_clauses must be an iterable") from exc
+    cleaned: list[str] = []
+    for index, item in enumerate(items):
+        if not isinstance(item, str) or not item.strip():
+            raise SolverExportError(
+                f"extra_clauses[{index}] must be a non-empty Prolog clause string"
+            )
+        cleaned.append(item.strip())
+    return cleaned
+
+
 def _comment_metadata(resolved: Mapping[str, Any]) -> str:
     ast_version = json.dumps(str(resolved.get("ast_version")), ensure_ascii=True)
     lexicon_version = json.dumps(
@@ -586,13 +606,18 @@ def export_prolog(
     *,
     lexicon: Lexicon | None = None,
     check: bool = True,
+    extra_clauses: Iterable[str] = (),
 ) -> str:
     """Export a checked canonical AST as deterministic Prolog facts.
 
     This function is opt-in and has no side effects. With ``check=True``
     (default) the AST must pass the bounded logic checker before export.
+    ``extra_clauses`` supplies optional domain Prolog clauses (for example a
+    ``prove/1`` rule for ``possible/1`` or ``necessary/1``) emitted after the
+    generated facts.
     """
 
+    extras = _validate_extra_clauses(extra_clauses)
     resolved, _lex, builder = _export_code(ast, lexicon, check)
 
     def render_atom(clause: Mapping[str, Any]) -> str | None:
@@ -675,6 +700,7 @@ def export_prolog(
         lines.append(
             f"asserted({_prolog_quote(clause_id)}, {formula})."
         )
+    lines.extend(extras)
     return "\n".join(lines) + "\n"
 
 

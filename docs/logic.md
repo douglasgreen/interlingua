@@ -89,8 +89,9 @@ used by the shipped schemas and are not part of this subset.
   `proposition`, or nested clause groups), and NP groups only argument nodes
   (never `sentence` or `proposition`).
 - Antecedent targets exist and are referent nodes (`entity`, `name`, `literal`,
-  `reference`, or `group` — never `unspec`, `time`, `quantity`, `proposition`,
-  or clause nodes); time `anchor` values exist and point to a different `time`
+  `reference`, or an argument-only `group` — never `unspec`, `time`, `quantity`,
+  `proposition`, or clause nodes, including a clause-coordination group); time
+  `anchor` values exist and point to a different `time`
   or `event` node (not the time node itself); discourse-relation `source`/
   `target` and assumption `scope` ids point to existing `sentence` node ids
   (not embedded `proposition` ids or group ids), and discourse `source` and
@@ -145,10 +146,10 @@ used by the shipped schemas and are not part of this subset.
     `dangling_reference` (auto-resolution) or `invalid_antecedent_target`
     (explicit target).
   - Reciprocal `ziruso` requires a plural, referential event subject-role
-    argument (plural entity/reference or a multi-member group) and resolves to
-    (or must explicitly target) that argument; otherwise
-    `invalid_reciprocal_antecedent` (or `dangling_reference` when a plural
-    subject is not a referential target).
+    argument (plural entity/reference or a multi-member conjunction group; a
+    disjunction group is not plural) and resolves to (or must explicitly target)
+    that argument; otherwise `invalid_reciprocal_antecedent` (or
+    `dangling_reference` when a plural subject is not a referential target).
   - Third-person explicit `antecedent` targets must be number-compatible with
     the reference's `number`; mismatch fails with `invalid_antecedent_target`.
 - Untagged third-person `taviso` resolves only when exactly one distinct
@@ -191,8 +192,6 @@ used by the shipped schemas and are not part of this subset.
 
 ### 4. Scope and polarity
 
-### 4. Scope and polarity
-
 - `operator_scope` contents must be consistent with clause fields:
   - `"negation"` appears exactly when `polarity` is `"negative"`;
   - `"modality"` appears exactly when `modality` is not `"unspec"`.
@@ -219,6 +218,13 @@ Contradiction checking is bounded and conservative:
   signature and `P` vs `ne P` is detected. Chains are followed iteratively
   (no recursion limit on long reference chains) and top-level reference
   signatures are memoized per check run.
+- Tagged head mentions (`entity`, `name`, `literal` with `tag`) have
+  tag-based argument identity `("tag", tag)`, matching the solver-export term
+  key: all mentions sharing a tag share one signature regardless of
+  mention-level `definiteness`/`quantifier`/modifier differences, while
+  distinct tags remain distinct even when their descriptions are identical.
+  Untagged entity/name/literal mentions use their descriptive argument
+  signature.
 - Explicitly unresolved references (`resolution.kind == "unresolved"`) and
   distinct `vesaso` (`unspec` with `category != "role"`) nodes have **per-node
   identity**: two separate unspecified entities are not assumed to be the
@@ -325,7 +331,9 @@ plog = export_prolog(ast)       # deterministic Prolog facts
 - Emits deterministic facts:
   - `arg(Symbol, Description).` (`Description` is a double-quoted JSON-encoded
     description string of the argument key; verified parseable by SWI-Prolog
-    `read_term/2`.)
+    `read_term/2`. Note that double-quoted text is a SWI-Prolog `string` object
+    rather than an ISO Prolog character-code list; portable callers that need
+    ISO `chars` should convert or use an engine/flag that yields code lists.)
   - `predicate(PredicateSymbol, [Role, ...]).`
   - `event(EventId, PredicateSymbol, [Role-Arg, ...], Tense, Aspect).`
   - `asserted(ClauseId, Formula).` (`ClauseId` is the top-level sentence or
@@ -333,6 +341,35 @@ plog = export_prolog(ast)       # deterministic Prolog facts
 - Formulas use `event/2`, `not/1`, `possible/1`, `necessary/1`, and `and/1` /
   `or/1` over lists (`and` and `or` here are list-based term functors per spec
   §6.5, not ISO Prolog operators). `unspec` is emitted as an explicit atom.
+- Optional `extra_clauses` (an iterable of non-empty Prolog clause strings, not
+  a bare string) are appended after the generated facts. Passing an invalid
+  `extra_clauses` shape raises `SolverExportError` (even without SWI-Prolog).
+  `possible/1` and `necessary/1` are uninterpreted term functors by default;
+  domain clauses can supply modal axioms or additional `prove/1` cases.
+
+A minimal reference proof interpreter for the exported formula terms (SWI-
+Prolog built-ins `member/2` and `forall/2`; `possible/1` and `necessary/1`
+remain opaque unless domain clauses are supplied via `extra_clauses`):
+
+```prolog
+prove(event(Predicate, Roles)) :-
+    event(_, Predicate, Roles, _, _).
+prove(not(Formula)) :-
+    \+ prove(Formula).
+prove(and(Formulas)) :-
+    forall(member(Formula, Formulas), prove(Formula)).
+prove(or(Formulas)) :-
+    member(Formula, Formulas),
+    prove(Formula).
+% possible/1 and necessary/1 are uninterpreted by default; add domain rules:
+% prove(necessary(Formula)) :- prove(Formula).
+```
+
+This snippet is a bounded illustration, not a classical theorem prover:
+negation is Prolog negation-as-failure and modal operators require explicit
+domain rules. Query `asserted(Id, Formula), prove(Formula)` to evaluate an
+exported fact, or supply consistency checks via `extra_assertions` /
+`extra_clauses`.
 
 ### Bounded export limitations
 

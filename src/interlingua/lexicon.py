@@ -128,6 +128,10 @@ PARTICLE_VALUES_BY_CATEGORY: Mapping[str, frozenset[str]] = MappingProxyType(
     }
 )
 
+# Role particles that can realize a non-core role directly (``subject`` and
+# ``object`` resolve to the frame's core roles instead).
+_MARKABLE_ROLE_VALUES = PARTICLE_VALUES_BY_CATEGORY["role"] - {"subject", "object"}
+
 _VERSION_RE = re.compile(r"^v[0-9]+\.[0-9]+$")
 _NAMESPACE_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 
@@ -475,6 +479,19 @@ def _normalize_predicate_frame_checked(
         raise LexiconError(f"{context}.roles must include subject_role")
     if object_role not in roles:
         raise LexiconError(f"{context}.roles must include object_role")
+    unrealizable = sorted(
+        role
+        for role in roles
+        if role not in {subject_role, object_role}
+        and role not in _MARKABLE_ROLE_VALUES
+    )
+    if unrealizable:
+        raise LexiconError(
+            f"{context}.roles includes role(s) that cannot be realized on the "
+            f"surface syntax by an argument slot or role particle: "
+            f"{', '.join(unrealizable)}; only subject_role/object_role and "
+            "roles with a dedicated role particle are permitted"
+        )
 
     rank_list = list(raw_rank)
     if not rank_list:
@@ -776,6 +793,12 @@ class Lexicon:
             if root.form in root_by_form:
                 raise LexiconError(f"duplicate root form {root.form!r}")
             root_by_form[root.form] = root
+        missing_grammatical = sorted(GRAMMATICAL_ROOT_FORMS - set(root_by_form))
+        if missing_grammatical:
+            raise LexiconError(
+                "root inventory is missing reserved grammatical root(s): "
+                + ", ".join(missing_grammatical)
+            )
 
         self.roots: Mapping[str, RootEntry] = MappingProxyType(root_by_form)
 

@@ -884,11 +884,85 @@ class LogicRegressionTests(unittest.TestCase):
         consistent = [
             "vesaso kasatope ju lubiso. ne vesaso kasatope ju lubiso.",
             "taviso re{unresolved} kasatope ju lubiso. ne taviso re{unresolved} kasatope ju lubiso.",
+            # Distinct tags are distinct entities even with identical descriptions.
+            "zo Ana kasatope ju lubiso re{book-a}. ne zo Ana kasatope ju lubiso re{book-b}.",
         ]
         for text in consistent:
             with self.subTest(consistent=text):
                 result = self.checker.check(self.parser.parse(text))
                 self.assertTrue(result.ok, _error_codes(result))
+
+        # Tagged head mentions share tag identity regardless of mention-level
+        # definiteness/modifier differences (tag agreement permits those).
+        for text in (
+            "zo Ana kasatope ju lubiso re{book-a}. ne zo Ana kasatope ja lubiso re{book-a}.",
+            "zo Ana kasatope nelalo lubiso re{book-a}. ne zo Ana kasatope belalo lubiso re{book-a}.",
+            "zo Ana kasatope ju lubiso re{book-a}. ne zo Ana kasatope re{book-a}.",
+        ):
+            with self.subTest(tagged_contradiction=text):
+                self.assertIn("contradiction", self._codes(self.parser.parse(text)))
+
+    def test_tagged_and_untagged_solver_term_identity_aligns_with_checker(self) -> None:
+        same_tag = export_smtlib(
+            self.parser.parse(
+                "zo Ana kasatope ju lubiso re{book-a}. zo Ana talatope ja lubiso re{book-a}."
+            )
+        )
+        term_lines = [
+            line for line in same_tag.splitlines() if line.startswith("; arg_")
+        ]
+        # One tag identity -> one exported argument constant even though the
+        # two mentions differ in definiteness.
+        self.assertEqual(len([line for line in term_lines if "book-a" in line]), 1)
+
+        different_tags = export_smtlib(
+            self.parser.parse(
+                "zo Ana kasatope ju lubiso re{book-a}. zo Ana talatope ju lubiso re{book-b}."
+            )
+        )
+        self.assertEqual(
+            len(
+                [
+                    line
+                    for line in different_tags.splitlines()
+                    if line.startswith("; arg_")
+                    and ("book-a" in line or "book-b" in line)
+                ]
+            ),
+            2,
+        )
+
+    def test_reciprocal_rejects_disjunction_group_subject(self) -> None:
+        bad = self.parser.parse("(zo Ana ze zo Ana) talatope ziruso.")
+        self.assertIn("invalid_reciprocal_antecedent", self._codes(bad))
+        good = self.parser.parse("(zo Ana za zo Ana) talatope ziruso.")
+        result = self.checker.check(good)
+        self.assertTrue(result.ok, _error_codes(result))
+        roles = result.resolved_ast["sentences"][0]["event"]["roles"]
+        self.assertEqual(
+            roles["theme"]["resolution"],
+            {"kind": "antecedent", "target": roles["experiencer"]["id"]},
+        )
+
+    def test_antecedent_target_rejects_clause_coordination_group(self) -> None:
+        doc = self.parser.parse(
+            "zo Ana kasatope ju lubiso za zo Ana talatope moluso."
+        )
+        group = doc["sentences"][0]
+        self.assertEqual(group["node_type"], "group")
+        extra = copy.deepcopy(
+            self.parser.parse("zo Ana talatope taviso re{unresolved}.")["sentences"][0]
+        )
+        extra["id"] = "sExtra"
+        extra["event"]["id"] = "eExtra"
+        extra["event"]["roles"]["experiencer"]["id"] = "nExtra"
+        extra["event"]["roles"]["theme"]["id"] = "rExtra"
+        extra["event"]["roles"]["theme"]["resolution"] = {
+            "kind": "antecedent",
+            "target": group["id"],
+        }
+        doc["sentences"].append(extra)
+        self.assertIn("invalid_antecedent_target", self._codes(doc))
 
     def test_kaveso_marked_explicit_checker_marker_in_resolved_ast(self) -> None:
         ast = self.parser.parse("si bo kaveso zo Ana kasatope.")
@@ -1159,6 +1233,22 @@ class SolverRegressionTests(unittest.TestCase):
                     export_smtlib(ast, extra_assertions=bad)  # type: ignore[arg-type]
                 with self.assertRaises(SolverExportError):
                     export_smtlib(ast, extra_assertions=bad, check=False)  # type: ignore[arg-type]
+
+    def test_prolog_extra_clauses_validation_and_emission(self) -> None:
+        ast = self.parser.parse("po zo Ana kasatope ju lubiso.")
+        clause = "prove(necessary(F)) :- prove(F)."
+        pl = export_prolog(ast, extra_clauses=[clause])
+        lines = pl.splitlines()
+        self.assertEqual(lines[-1], clause)
+        self.assertTrue(lines[-2].startswith("asserted("))
+        self.assertEqual(pl, export_prolog(ast, extra_clauses=[clause]))
+
+        for bad in (clause, [""], ["   "], [123]):
+            with self.subTest(bad=bad):
+                with self.assertRaises(SolverExportError):
+                    export_prolog(ast, extra_clauses=bad)  # type: ignore[arg-type]
+                with self.assertRaises(SolverExportError):
+                    export_prolog(ast, extra_clauses=bad, check=False)  # type: ignore[arg-type]
 
     def test_unspec_entities_not_forced_coreferential_in_smt(self) -> None:
         smt = export_smtlib(self.parser.parse("vesaso kasatope vesaso."))

@@ -532,6 +532,164 @@ class LexiconRegressionTests(unittest.TestCase):
             root_records=self.roots_doc["roots"],
         )
 
+    def test_normative_affix_and_particle_inventory_matches_spec_v0_1(self) -> None:
+        # These maps are normative for spec v0.1 (data/lexicon/README.md). A
+        # deliberate or accidental reassignment of a suffix/particle form must
+        # fail loudly even if the loader's internal consistency checks pass.
+        expected_particles = {
+            "su": ("clause_type", "polar_question"),
+            "si": ("clause_type", "content_question"),
+            "se": ("clause_type", "command"),
+            "ne": ("negation", "negative"),
+            "mo": ("modality", "possible"),
+            "po": ("modality", "necessary"),
+            "no": ("modality", "unspec"),
+            "he": ("evidentiality", "witnessed"),
+            "hi": ("evidentiality", "hearsay"),
+            "ho": ("evidentiality", "inferred"),
+            "ha": ("evidentiality", "unspec"),
+            "ya": ("politeness", "informal"),
+            "ye": ("politeness", "formal"),
+            "yo": ("politeness", "honorific"),
+            "yu": ("politeness", "unspec"),
+            "be": ("role", "subject"),
+            "bo": ("role", "object"),
+            "bu": ("role", "recipient"),
+            "ba": ("role", "experiencer"),
+            "bi": ("role", "instrument"),
+            "va": ("role", "location"),
+            "ve": ("role", "time"),
+            "vi": ("role", "cause"),
+            "vo": ("role", "purpose"),
+            "vu": ("role", "comitative"),
+            "wa": ("role", "source"),
+            "we": ("role", "goal"),
+            "zi": ("role", "manner"),
+            "ta": ("topic_focus", "topic"),
+            "te": ("topic_focus", "focus"),
+            "ra": ("quantifier", "existential"),
+            "ri": ("quantifier", "universal"),
+            "ru": ("quantifier", "unspec"),
+            "ja": ("definiteness", "definite"),
+            "ju": ("definiteness", "indefinite"),
+            "ji": ("definiteness", "unspec"),
+            "ka": ("countability", "count"),
+            "ki": ("countability", "mass"),
+            "ku": ("countability", "unspec"),
+            "li": ("clusivity", "inclusive"),
+            "lu": ("clusivity", "exclusive"),
+            "le": ("clusivity", "unspec"),
+            "za": ("connective", "conjunction"),
+            "ze": ("connective", "disjunction"),
+            "zo": ("name_marker", "name"),
+        }
+        actual_particles = {
+            p.form: (p.category, p.value) for p in self.lexicon.particles.values()
+        }
+        self.assertEqual(actual_particles, expected_particles)
+
+        expected_affixes = {
+            "so": ("word_class", "E"),
+            "to": ("word_class", "P"),
+            "lo": ("word_class", "M"),
+            "ro": ("word_class", "A"),
+            "ko": ("word_class", "N"),
+            "na": ("number", "singular"),
+            "ni": ("number", "plural"),
+            "nu": ("number", "unspec"),
+            "pa": ("tense", "past"),
+            "pe": ("tense", "present"),
+            "pi": ("tense", "future"),
+            "pu": ("tense", "unspec"),
+            "ma": ("aspect", "perfective"),
+            "me": ("aspect", "imperfective"),
+            "mi": ("aspect", "habitual"),
+            "mu": ("aspect", "unspec"),
+            "da": ("derivation", "action", (("P", "E"),)),
+            "de": ("derivation", "actor", (("P", "E"),)),
+            "di": ("derivation", "result", (("P", "E"),)),
+            "do": ("derivation", "instrument", (("P", "E"),)),
+            "du": ("derivation", "place", (("P", "E"),)),
+            "fa": ("derivation", "collective", (("E", "E"),)),
+            "fe": ("derivation", "opposite", (("M", "M"), ("P", "P"))),
+            "fi": ("derivation", "diminutive", (("E", "E"), ("M", "M"))),
+            "fo": ("derivation", "augmentative", (("E", "E"), ("M", "M"))),
+            "fu": ("derivation", "resemblance", (("E", "M"),)),
+            "ga": ("derivation", "quality", (("M", "E"),)),
+            "ge": ("derivation", "member", (("E", "E"),)),
+        }
+        actual_affixes = {}
+        for affix in self.lexicon.affixes:
+            if affix.category == "word_class":
+                key = ("word_class", affix.word_class)
+            elif affix.category == "derivation":
+                key = ("derivation", affix.operation, affix.rules)
+            else:
+                key = (affix.category, affix.value)
+            actual_affixes[affix.form] = key
+        self.assertEqual(actual_affixes, expected_affixes)
+
+    def test_reserved_grammatical_roots_are_all_required(self) -> None:
+        roots = [
+            r for r in copy.deepcopy(self.roots_doc["roots"]) if r["form"] != "mira"
+        ]
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_predicate_frame_roles_must_be_surface_realizable(self) -> None:
+        # 'theme' has no dedicated role particle, so it cannot appear as an
+        # additional non-core role in a v0.1 frame.
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        for root in roots:
+            if root["form"] == "pala":
+                root["predicate_frame"] = {
+                    "subject_role": "agent",
+                    "object_role": "patient",
+                    "roles": {
+                        "agent": "required",
+                        "patient": "required",
+                        "theme": "optional",
+                    },
+                    "role_rank": ["agent", "patient", "theme"],
+                }
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+        # Oblique 'agent' is likewise not markable if it is not a core role.
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        for root in roots:
+            if root["form"] == "pala":
+                root["predicate_frame"] = {
+                    "subject_role": "experiencer",
+                    "object_role": "theme",
+                    "roles": {
+                        "experiencer": "required",
+                        "theme": "required",
+                        "agent": "optional",
+                    },
+                    "role_rank": ["experiencer", "theme", "agent"],
+                }
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+        # Roles with dedicated particles (recipient, manner) remain allowed.
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        for root in roots:
+            if root["form"] == "pala":
+                root["predicate_frame"] = {
+                    "subject_role": "agent",
+                    "object_role": "theme",
+                    "roles": {
+                        "agent": "required",
+                        "theme": "required",
+                        "recipient": "optional",
+                        "manner": "optional",
+                    },
+                    "role_rank": ["agent", "theme", "recipient", "manner"],
+                }
+        lexicon = self._lexicon(roots=roots)
+        self.assertIn("pala", lexicon.roots)
+
     def test_direct_constructor_validates_and_normalizes_entries(self) -> None:
         from interlingua import AffixEntry, ParticleEntry
 

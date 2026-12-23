@@ -107,6 +107,7 @@ This section records the adopted baseline after the ten-question design review. 
   - negation;
   - tense, aspect, and modality;
   - speakers, clause type (assertion, question, command), and explicit `unspec` values.
+  Every frame role must be surface-realizable by a core `subject_role`/`object_role` slot or a dedicated role particle; v0.1 therefore excludes oblique `agent`/`patient`/`theme` roles unless a future revision adds role particles.
 - **Explicit scope and anaphora.** Pronouns and anaphoric expressions must resolve to exactly one accessible antecedent, or carry an explicit reference tag or unresolved/deictic marker recognized by the checker. Dangling or ambiguous references are errors. Quantifier scope and negation scope have defined syntax and a deterministic reading; optional explicit reference tags handle difficult discourse cases.
 - **Document-local consistency.** Declared facts and attributes within a document are checked for explicit contradictions. Open-world inference and commonsense entailment are outside the core semantic contract.
 - **Discourse features.** Cross-linguistically variable categories—evidentiality, clusivity, honorifics/politeness, definiteness, countability—are represented in the AST when marked and set to `unspec` when not.
@@ -179,6 +180,8 @@ The **v1 ceiling is a bounded event/predicate AST** with deterministic consisten
 
 The checker does not attempt open-world theorem proving: proving "Bill is in Paris, therefore Bill is in France" would require external world knowledge that does not belong in the language spec. An **optional export layer to Z3 / SMT / Prolog** lets domain-specific applications (for example legal contracts or technical specifications) supply their own rules when stronger entailment or consistency checking is needed. External rules and their results are annotated separately from the core AST.
 
+The exported languages remain intentionally bounded: `possible`/`necessary` are uninterpreted functions by default, and `quantifier` values are not lowered into SMT quantifiers. The Prolog `prove/1` reference interpreter and `extra_clauses` domain rules are documented in `docs/logic.md`; still planned as opt-in enhancements (preserving the safe defaults) are named modal-axiom presets (for example serial/axiom-T instances) for Z3 and optional quantifier lowering with an explicit `UF` mode and deterministic `role_rank` binding order.
+
 ### 5.3 LLM and ML Loop
 
 The project treats the language and the models as a co-designed system:
@@ -212,6 +215,14 @@ The first benchmark language set consists of eight typologically diverse source/
 | 8 | Swahili | Bantu noun classes; mid/low-resource representation |
 
 An extra clusivity stress test—**Tagalog** or **Indonesian**—is planned for v1.5.
+
+### 5.5 Tooling, CI, and Translation-Guide Readiness
+
+- **CI matrix.** `.github/workflows/ci.yml` runs the test suite on Python 3.11–3.13 both with and without the optional `z3-solver` extra (exercising the live Z3 path and the clean skip path), runs lint and `jsonschema` parity checks with the `dev` extra, and smoke-tests wheels built both directly and from the sdist outside the checkout.
+- **Optional schema parity.** `[project.optional-dependencies] dev` includes `jsonschema`, `z3-solver`, and `ruff`; `tests/test_schema_parity.py` cross-checks the bundled validator against Draft 2020-12 when `jsonschema` is installed (and skips cleanly otherwise). The shipped v0.1 affix/particle mappings also have a golden inventory test so accidental form/value swaps fail loudly.
+- **Packaging hardening.** Packaged-first data lookup with repository fallback is verified for wheels, sdists, and editable installs. `importlib.resources` can replace filesystem paths later if non-filesystem loaders become a target.
+- **Translation-guide constraints (Phase 5 prompt specification).** Document for translators: (1) `vesaso` is a per-occurrence unspecified argument, never a shared constant; `re{unresolved}` explicitly declines anaphoric resolution; `re{tag}` on a pronoun resolves to a bound tag while on a non-pronoun head it binds one; (2) distinct tagged referents are identified by tag (same-tag mentions share identity even when definiteness/quantifier differ; distinct tags stay distinct), while untagged description-identical mentions share the bounded checker signature—tag distinct referents with `re{...}` when they must be distinguished and prefer one canonical tag per entity; (3) `reference` nodes carry only `number` and `clusivity`, so quantified/definite pronoun meanings ("everyone", "them") must use full NPs or be recorded as assumptions, not invented prefix features on pronouns; (4) `vesaso`/`unspec` and explicit unresolved markers must survive round-trip translation unchanged.
+- **Document wrapper and tooling.** The Phase 5 Markdown wrapper must strip/route non-prose structures (headings, code spans, footnote definition lines, etc.) before calling `Parser`; `Parser` itself expects native prose lines and takes footnote definitions separately. The Tree-sitter grammar for editor tooling remains a separate Phase 4/5 tooling deliverable.
 
 ## 6. Proposed Repository Layout
 
@@ -287,12 +298,20 @@ Implement canonical AST validation, valency checks, reference/scope checking, do
 ### Phase 4 — Core Lexicon and Derivation Coverage
 Run cross-linguistic concept mining, assemble the 600–800-root v1 core lexicon, establish the versioned namespace registry, assign forms with Zipf length, minimum edit-distance separation, and target-tokenizer optimization, and expand derived vocabulary.
 
-*Exit criteria:* coverage target met on a held-out document sample; v1 is core-only; tokenizer, word-length, and edit-distance reports generated; no root-form collisions.
+Phase 4 also closes the surface-expressibility gaps before root scale-up:
+
+- keep the lexicon loader's frame-role reachability invariant (every role is `subject_role`, `object_role`, or a role with a dedicated role particle; otherwise add a spec'd role particle in a versioned revision);
+- define canonical number/unit (`-ko` class `N`) syntax and compilation into `time`/`quantity` AST nodes, and decide whether `N` roots belong in the 600–800 core root count;
+- decide how embedded propositions (`proposition` clauses, e.g. "Ana says that ...") and communicative predicates are represented in surface grammar or envelope/tooling extensions;
+- preserve the golden inventory integrity test for normative affix/particle mappings and the closed reserved-root set (all seven reserved roots present and validated);
+- schedule the Tree-sitter grammar for editor tooling.
+
+*Exit criteria:* coverage target met on a held-out document sample; v1 is core-only; tokenizer, word-length, and edit-distance reports generated; no root-form collisions; number/unit and embedded-clause decisions recorded in a versioned spec revision or explicit out-of-scope note.
 
 ### Phase 5 — Document Translation Pipeline and Benchmark
-Build the plain-Markdown document wrapper with optional JSON/YAML metadata sidecar, synthetic corpus generation, and the round-trip harness with an off-the-shelf LLM baseline (prompt-sized core lexicon) across the eight benchmark languages in Section 5.4.
+Build the plain-Markdown document wrapper with optional JSON/YAML metadata sidecar, synthetic corpus generation, and the round-trip harness with an off-the-shelf LLM baseline (prompt-sized core lexicon) across the eight benchmark languages in Section 5.4. The wrapper routes headings, code spans, and footnote definitions separately so they are never passed to `Parser` as native prose sentences. Write the translation prompt guide covering `vesaso`/`unspec` per-occurrence identity, explicit `re{unresolved}`, pronoun-vs-head `re{tag}` binding, one canonical tag per entity, tagged-vs-untagged contradiction signatures, and the absence of quantified/definite pronoun prefixes (Section 5.5). Evaluate whether structured `proposition` links for `assumptions` and semantic use of `discourse_relations` are needed for the baseline (v0.1 currently checks them structurally only); record any target-language default choices as translation assumptions rather than overwriting `unspec`.
 
-*Exit criteria:* reproducible baseline metrics for formal validity and semantic fidelity across English, Spanish, Russian, Arabic (MSA), Mandarin Chinese, Japanese, Turkish, and Swahili; sidecar validates against its schema.
+*Exit criteria:* reproducible baseline metrics for formal validity and semantic fidelity across English, Spanish, Russian, Arabic (MSA), Mandarin Chinese, Japanese, Turkish, and Swahili; sidecar validates against its schema; Markdown wrapper handles footnotes/code/headings without parser workarounds; translation guide frozen for the baseline.
 
 ### Phase 6 — Fine-Tuning and Optimization
 Train LoRA adapters on verified synthetic data for Qwen3.5 4B/9B and Gemma 4 E4B/12B; evaluate Qwen3.6-27B and Gemma 4 27B as teachers/baselines and Ministral 3 8B as an optional cross-check; run prompt/grammar/lexicon optimization loops on held-out languages, domains, and models.
@@ -374,6 +393,26 @@ Resolved in spec v0.1:
 Still open for later phases:
 
 - the concrete 600–800-root core list, form assignments, and namespace naming scheme (Phase 4);
+- canonical number/unit (`-ko`, class `N`) syntax and `time`/`quantity` compilation, and whether
+  `N` roots are counted in the core inventory (Phase 4; loader already enforces frame-role
+  reachability and the closed reserved-root set);
+- embedded subclauses / communicative predicates using `proposition` nodes, and whether the
+  v0.1 surface grammar is extended or `proposition` remains an envelope/tooling extension
+  (Phase 4/5 or v0.2);
+- structured `assumptions` content or `proposition` links and semantic use of
+  `discourse_relations` in contradiction checking (Phase 5 or later revision);
+- pronoun expression breadth: `reference` nodes carry only `number` and `clusivity`, so
+  quantified/definite pronoun meanings must use full NPs or a future schema revision
+  (Phase 5 prompt spec; optionally v0.2);
+- cross-tag coreference ergonomics (canonical tag per entity recommendation now; optional
+  `same-as`/alias relation in a future revision);
+- bounded contradiction signature approximation: untagged description-identical mentions share
+  one descriptive signature (translators should tag distinct referents with `re{...}`); revisit
+  local-variable-like semantics for unmarked indefinites in a future revision if needed;
+- optional solver enhancements: named modal-axiom presets for Z3, opt-in deterministic
+  quantifier lowering, and a packaged Prolog `prove/1` companion module (docs snippet and
+  `extra_clauses` now exist);
 - the JSON/YAML envelope schema (Phase 5);
+- the Tree-sitter grammar and Markdown wrapper (Phase 4/5 tooling checklist);
 - final pinned model checkpoints/revisions and any benchmark language substitutions (French for
   Spanish or Polish for Russian) if data availability requires them (Phase 6/7).

@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (Python ${{ matrix.python }}, z3=${{ matrix.z3 }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+        z3: [false, true]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ matrix.z3 }}" = "true" ]; then
+            python -m pip install -e ".[solvers]"
+          else
+            python -m pip install -e .
+          fi
+      - name: Run tests
+        run: python -m unittest discover -s tests -t . -v
+
+  dev-and-parity:
+    name: dev extras, lint, schema parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dev extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests setup.py
+      - name: Run tests (z3 + jsonschema parity active)
+        run: python -m unittest discover -s tests -t . -v
+
+  packaging:
+    name: wheel and sdist smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Smoke-test wheel outside checkout
+        run: |
+          python -m venv /tmp/interlingua-wheel-venv
+          /tmp/interlingua-wheel-venv/bin/python -m pip install --upgrade pip
+          /tmp/interlingua-wheel-venv/bin/python -m pip install dist/*.whl
+          cd /tmp
+          /tmp/interlingua-wheel-venv/bin/python -c "from interlingua import GRAMMAR_PATH, AST_SCHEMA_PATH, Lexicon, Parser, validate_ast; assert GRAMMAR_PATH.is_file(); assert AST_SCHEMA_PATH.is_file(); assert Lexicon.load_default().version == 'v0.1'; ast = Parser().parse('zo Ana kasatope ju lubiso.'); validate_ast(ast); print('wheel smoke test passed')"
+      - name: Smoke-test wheel built from sdist
+        run: |
+          python -m venv /tmp/interlingua-sdist-venv
+          /tmp/interlingua-sdist-venv/bin/python -m pip install --upgrade pip build
+          rm -rf /tmp/interlingua-sdist /tmp/interlingua-sdist-wheel
+          mkdir -p /tmp/interlingua-sdist /tmp/interlingua-sdist-wheel
+          tar -xzf dist/*.tar.gz -C /tmp/interlingua-sdist
+          /tmp/interlingua-sdist-venv/bin/python -m build --wheel --outdir /tmp/interlingua-sdist-wheel /tmp/interlingua-sdist/*
+          /tmp/interlingua-sdist-venv/bin/python -m pip install /tmp/interlingua-sdist-wheel/*.whl
+          cd /tmp
+          /tmp/interlingua-sdist-venv/bin/python -c "from interlingua import Parser, validate_ast, Lexicon; ast = Parser().parse('zo Ana kasatope ju lubiso.'); validate_ast(ast); assert Lexicon.load_default().version == 'v0.1'; print('sdist wheel smoke test passed')"

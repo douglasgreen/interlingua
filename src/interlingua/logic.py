@@ -1401,7 +1401,11 @@ class _CheckRun:
             return node.get("number") == "plural"
         if node_type == "group":
             members = node.get("members")
-            return isinstance(members, list) and len(members) >= 2
+            return (
+                node.get("operator") == "conjunction"
+                and isinstance(members, list)
+                and len(members) >= 2
+            )
         return False
 
     def _accessible_third_person_candidates(
@@ -1604,6 +1608,13 @@ class _CheckRun:
         if not isinstance(node, dict):
             return ("invalid", repr(node))
         node_type = node.get("node_type")
+        if node_type in {"entity", "name", "literal"}:
+            tag = node.get("tag")
+            if isinstance(tag, str):
+                # Tagged head mentions share tag-based identity, matching the
+                # solver term key (mentions sharing a tag are coreferential;
+                # distinct tags remain distinct even with identical descriptions).
+                return ("tag", tag)
         if node_type == "entity":
             modifiers = node.get("modifiers", [])
             modifier_keys = tuple(
@@ -1762,12 +1773,50 @@ class _CheckRun:
         return ("node", node_type, node.get("id"))
 
 
+def _is_referential_group(node: dict[str, Any]) -> bool:
+    """True when a group contains only argument nodes, never clause nodes."""
+
+    stack: list[Any] = [node]
+    seen: set[int] = set()
+    while stack:
+        item = stack.pop()
+        if not isinstance(item, dict):
+            return False
+        marker = id(item)
+        if marker in seen:
+            continue
+        seen.add(marker)
+        node_type = item.get("node_type")
+        if node_type in {"sentence", "proposition"}:
+            return False
+        if node_type == "group":
+            members = item.get("members")
+            if not isinstance(members, list) or len(members) < 2:
+                return False
+            stack.extend(members)
+        elif node_type not in {
+            "entity",
+            "name",
+            "literal",
+            "reference",
+            "time",
+            "quantity",
+            "unspec",
+        }:
+            return False
+    return True
+
+
 def _is_valid_antecedent_target(node: Any) -> bool:
-    return (
+    if not (
         isinstance(node, dict)
         and node.get("node_type") in _REFERENTIAL_NODE_TYPES
         and isinstance(node.get("id"), str)
-    )
+    ):
+        return False
+    if node.get("node_type") == "group":
+        return _is_referential_group(node)
+    return True
 
 
 def _walk_typed_nodes(

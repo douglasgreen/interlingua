@@ -974,6 +974,14 @@ class Parser:
         Optional envelope-style entity table keyed by name surface.
     document_id:
         Default document identifier to include in compiled documents.
+
+    Notes
+    -----
+    ``parse``/``parse_document`` expect native Interlingua prose (one or more
+    sentences separated by sentence punctuation), not raw Markdown. Footnote
+    definition lines (``[^n-<slug>]: ...``) must be supplied through
+    ``footnote_definitions`` (or stripped by the future Markdown document
+    wrapper), not passed as prose sentences to the parser.
     """
 
     def __init__(
