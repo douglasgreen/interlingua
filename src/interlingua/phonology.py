@@ -1,6 +1,6 @@
 """Phonology and orthography for native Interlingua vocabulary.
 
-Specification v0.1 §2: native vocabulary is lowercase printable ASCII with
+Specification v0.2 §2: native vocabulary is lowercase printable ASCII with
 strictly ``onset + vowel`` (CV) syllables. The consonant map uses ``y`` for
 /j/ and ``j`` for /dʒ/; standalone ``c``, ``q``, and ``x`` are illegal, and
 /x/ is not a phoneme of the language.

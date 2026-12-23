@@ -1,0 +1,623 @@
+{
+  "lexicon_version": "v1.0",
+  "separation_group_count": 8,
+  "separation_groups": [
+    {
+      "group": "basic_oppositions",
+      "member_count": 18,
+      "minimum_levenshtein": 3,
+      "closest_pair": [
+        "take",
+        "end",
+        "gesi",
+        "voli"
+      ],
+      "members": [
+        {
+          "gloss": "take",
+          "form": "gesi"
+        },
+        {
+          "gloss": "go",
+          "form": "shake"
+        },
+        {
+          "gloss": "end",
+          "form": "voli"
+        },
+        {
+          "gloss": "give",
+          "form": "pala"
+        },
+        {
+          "gloss": "buy",
+          "form": "rika"
+        },
+        {
+          "gloss": "sell",
+          "form": "gone"
+        },
+        {
+          "gloss": "come",
+          "form": "mete"
+        },
+        {
+          "gloss": "finish",
+          "form": "seva"
+        },
+        {
+          "gloss": "love",
+          "form": "yesha"
+        },
+        {
+          "gloss": "die",
+          "form": "mujo"
+        },
+        {
+          "gloss": "open",
+          "form": "yiyo"
+        },
+        {
+          "gloss": "lose",
+          "form": "guba"
+        },
+        {
+          "gloss": "start",
+          "form": "daze"
+        },
+        {
+          "gloss": "live",
+          "form": "lotsi"
+        },
+        {
+          "gloss": "close",
+          "form": "pachi"
+        },
+        {
+          "gloss": "win",
+          "form": "chucho"
+        },
+        {
+          "gloss": "begin",
+          "form": "zhosu"
+        },
+        {
+          "gloss": "hate",
+          "form": "muchogu"
+        }
+      ]
+    },
+    {
+      "group": "colors",
+      "member_count": 12,
+      "minimum_levenshtein": 3,
+      "closest_pair": [
+        "green",
+        "brown",
+        "tuvo",
+        "kozo"
+      ],
+      "members": [
+        {
+          "gloss": "green",
+          "form": "tuvo"
+        },
+        {
+          "gloss": "yellow",
+          "form": "bagi"
+        },
+        {
+          "gloss": "red",
+          "form": "zeju"
+        },
+        {
+          "gloss": "white",
+          "form": "loru"
+        },
+        {
+          "gloss": "black",
+          "form": "motse"
+        },
+        {
+          "gloss": "blue",
+          "form": "zhoke"
+        },
+        {
+          "gloss": "brown",
+          "form": "kozo"
+        },
+        {
+          "gloss": "pink",
+          "form": "yahosa"
+        },
+        {
+          "gloss": "orange",
+          "form": "leyila"
+        },
+        {
+          "gloss": "golden",
+          "form": "rovotu"
+        },
+        {
+          "gloss": "gray",
+          "form": "wiguyu"
+        },
+        {
+          "gloss": "purple",
+          "form": "gosoha"
+        }
+      ]
+    },
+    {
+      "group": "directions",
+      "member_count": 4,
+      "minimum_levenshtein": 4,
+      "closest_pair": [
+        "there",
+        "forward",
+        "kiho",
+        "tsowo"
+      ],
+      "members": [
+        {
+          "gloss": "there",
+          "form": "kiho"
+        },
+        {
+          "gloss": "here",
+          "form": "shuvi"
+        },
+        {
+          "gloss": "forward",
+          "form": "tsowo"
+        },
+        {
+          "gloss": "backward",
+          "form": "dateri"
+        }
+      ]
+    },
+    {
+      "group": "family",
+      "member_count": 8,
+      "minimum_levenshtein": 3,
+      "closest_pair": [
+        "son",
+        "father",
+        "leta",
+        "bite"
+      ],
+      "members": [
+        {
+          "gloss": "son",
+          "form": "leta"
+        },
+        {
+          "gloss": "brother",
+          "form": "wiki"
+        },
+        {
+          "gloss": "father",
+          "form": "bite"
+        },
+        {
+          "gloss": "daughter",
+          "form": "baka"
+        },
+        {
+          "gloss": "wife",
+          "form": "liche"
+        },
+        {
+          "gloss": "sister",
+          "form": "rule"
+        },
+        {
+          "gloss": "husband",
+          "form": "logo"
+        },
+        {
+          "gloss": "mother",
+          "form": "moji"
+        }
+      ]
+    },
+    {
+      "group": "good_bad",
+      "member_count": 6,
+      "minimum_levenshtein": 3,
+      "closest_pair": [
+        "true",
+        "good",
+        "meno",
+        "nela"
+      ],
+      "members": [
+        {
+          "gloss": "true",
+          "form": "meno"
+        },
+        {
+          "gloss": "right",
+          "form": "robi"
+        },
+        {
+          "gloss": "good",
+          "form": "nela"
+        },
+        {
+          "gloss": "wrong",
+          "form": "geke"
+        },
+        {
+          "gloss": "bad",
+          "form": "yasi"
+        },
+        {
+          "gloss": "false",
+          "form": "mozuta"
+        }
+      ]
+    },
+    {
+      "group": "hot_cold",
+      "member_count": 6,
+      "minimum_levenshtein": 3,
+      "closest_pair": [
+        "hot",
+        "dry",
+        "jeho",
+        "dayo"
+      ],
+      "members": [
+        {
+          "gloss": "hot",
+          "form": "jeho"
+        },
+        {
+          "gloss": "dry",
+          "form": "dayo"
+        },
+        {
+          "gloss": "cold",
+          "form": "zoza"
+        },
+        {
+          "gloss": "wet",
+          "form": "juli"
+        },
+        {
+          "gloss": "warm",
+          "form": "nuve"
+        },
+        {
+          "gloss": "cool",
+          "form": "shago"
+        }
+      ]
+    },
+    {
+      "group": "numbers",
+      "member_count": 31,
+      "minimum_levenshtein": 3,
+      "closest_pair": [
+        "two",
+        "one",
+        "base",
+        "wali"
+      ],
+      "members": [
+        {
+          "gloss": "two",
+          "form": "base"
+        },
+        {
+          "gloss": "one",
+          "form": "wali"
+        },
+        {
+          "gloss": "three",
+          "form": "sharu"
+        },
+        {
+          "gloss": "four",
+          "form": "rozho"
+        },
+        {
+          "gloss": "million",
+          "form": "jaja"
+        },
+        {
+          "gloss": "five",
+          "form": "zotu"
+        },
+        {
+          "gloss": "six",
+          "form": "chosha"
+        },
+        {
+          "gloss": "zero",
+          "form": "webu"
+        },
+        {
+          "gloss": "ten",
+          "form": "tsivi"
+        },
+        {
+          "gloss": "seven",
+          "form": "shotsa"
+        },
+        {
+          "gloss": "eight",
+          "form": "vitake"
+        },
+        {
+          "gloss": "nine",
+          "form": "kimuya"
+        },
+        {
+          "gloss": "twenty",
+          "form": "washashi"
+        },
+        {
+          "gloss": "hundred",
+          "form": "numavi"
+        },
+        {
+          "gloss": "thousand",
+          "form": "yalize"
+        },
+        {
+          "gloss": "thirty",
+          "form": "kodobe"
+        },
+        {
+          "gloss": "twelve",
+          "form": "libachu"
+        },
+        {
+          "gloss": "fifty",
+          "form": "juluye"
+        },
+        {
+          "gloss": "forty",
+          "form": "botsuve"
+        },
+        {
+          "gloss": "fifteen",
+          "form": "yanoku"
+        },
+        {
+          "gloss": "eleven",
+          "form": "lasavi"
+        },
+        {
+          "gloss": "thirteen",
+          "form": "mirupo"
+        },
+        {
+          "gloss": "fourteen",
+          "form": "buchoku"
+        },
+        {
+          "gloss": "sixteen",
+          "form": "fachahu"
+        },
+        {
+          "gloss": "seventeen",
+          "form": "rawave"
+        },
+        {
+          "gloss": "eighteen",
+          "form": "kenibe"
+        },
+        {
+          "gloss": "nineteen",
+          "form": "nejulu"
+        },
+        {
+          "gloss": "sixty",
+          "form": "nudibe"
+        },
+        {
+          "gloss": "seventy",
+          "form": "beduyu"
+        },
+        {
+          "gloss": "eighty",
+          "form": "mokize"
+        },
+        {
+          "gloss": "ninety",
+          "form": "takeze"
+        }
+      ]
+    },
+    {
+      "group": "size_pairs",
+      "member_count": 20,
+      "minimum_levenshtein": 3,
+      "closest_pair": [
+        "high",
+        "long",
+        "love",
+        "mise"
+      ],
+      "members": [
+        {
+          "gloss": "high",
+          "form": "love"
+        },
+        {
+          "gloss": "big",
+          "form": "bela"
+        },
+        {
+          "gloss": "long",
+          "form": "mise"
+        },
+        {
+          "gloss": "low",
+          "form": "heti"
+        },
+        {
+          "gloss": "small",
+          "form": "fare"
+        },
+        {
+          "gloss": "heavy",
+          "form": "veje"
+        },
+        {
+          "gloss": "deep",
+          "form": "simo"
+        },
+        {
+          "gloss": "short",
+          "form": "fetse"
+        },
+        {
+          "gloss": "tall",
+          "form": "duha"
+        },
+        {
+          "gloss": "wide",
+          "form": "wigu"
+        },
+        {
+          "gloss": "narrow",
+          "form": "mayi"
+        },
+        {
+          "gloss": "far",
+          "form": "tsolu"
+        },
+        {
+          "gloss": "near",
+          "form": "zhaki"
+        },
+        {
+          "gloss": "huge",
+          "form": "muzho"
+        },
+        {
+          "gloss": "thick",
+          "form": "chuji"
+        },
+        {
+          "gloss": "lightweight",
+          "form": "gihi"
+        },
+        {
+          "gloss": "broad",
+          "form": "butalu"
+        },
+        {
+          "gloss": "shallow",
+          "form": "difike"
+        },
+        {
+          "gloss": "tiny",
+          "form": "gasuhu"
+        },
+        {
+          "gloss": "thin",
+          "form": "petute"
+        }
+      ]
+    }
+  ],
+  "group_violations_below_3": [],
+  "global_min_non_seed_levenshtein": 2,
+  "global_min_non_seed_pair": [
+    "zha",
+    "chi"
+  ],
+  "near_collision_pairs_distance_le_1": [
+    {
+      "glosses": [
+        "say",
+        "give"
+      ],
+      "forms": [
+        "hala",
+        "pala"
+      ],
+      "distance": 1,
+      "frozen_seed_pair": true
+    },
+    {
+      "glosses": [
+        "say",
+        "see"
+      ],
+      "forms": [
+        "hala",
+        "tala"
+      ],
+      "distance": 1,
+      "frozen_seed_pair": true
+    },
+    {
+      "glosses": [
+        "say",
+        "house"
+      ],
+      "forms": [
+        "hala",
+        "sala"
+      ],
+      "distance": 1,
+      "frozen_seed_pair": true
+    },
+    {
+      "glosses": [
+        "give",
+        "see"
+      ],
+      "forms": [
+        "pala",
+        "tala"
+      ],
+      "distance": 1,
+      "frozen_seed_pair": true
+    },
+    {
+      "glosses": [
+        "give",
+        "house"
+      ],
+      "forms": [
+        "pala",
+        "sala"
+      ],
+      "distance": 1,
+      "frozen_seed_pair": true
+    },
+    {
+      "glosses": [
+        "big",
+        "good"
+      ],
+      "forms": [
+        "bela",
+        "nela"
+      ],
+      "distance": 1,
+      "frozen_seed_pair": true
+    },
+    {
+      "glosses": [
+        "see",
+        "house"
+      ],
+      "forms": [
+        "tala",
+        "sala"
+      ],
+      "distance": 1,
+      "frozen_seed_pair": true
+    }
+  ],
+  "frozen_seed_pair_note": "The ten v0.1 illustrative seed roots are frozen for documentation and conformance; seven legacy pairs among them differ by one edit but are not in the same semantic separation group."
+}

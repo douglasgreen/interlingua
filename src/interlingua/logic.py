@@ -6,7 +6,7 @@ scope/polarity consistency, explicit ``unspec`` preservation, and
 document-local contradictions. It does not attempt open-world theorem
 proving; optional solver export lives in :mod:`interlingua.solvers`.
 
-Reference resolution rules (bounded v0.1):
+Reference resolution rules (bounded v0.2):
 
 * first/second-person pronouns are deictic (or explicitly tagged/unresolved);
 * reflexive pronouns resolve to the event's subject-role argument;
@@ -82,7 +82,7 @@ class CheckResult:
 
 
 class LogicChecker:
-    """Validate and check canonical ASTs against the bounded v0.1 semantics."""
+    """Validate and check canonical ASTs against the bounded v0.2 semantics."""
 
     def __init__(
         self,
@@ -1853,7 +1853,7 @@ def check_ast(
     *,
     lexicon: Lexicon | None = None,
 ) -> CheckResult:
-    """Check a canonical AST with the bounded v0.1 logic checker."""
+    """Check a canonical AST with the bounded v0.2 logic checker."""
 
     return LogicChecker(lexicon).check(ast)
 

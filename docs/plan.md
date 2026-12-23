@@ -1,6 +1,6 @@
 # Interlingua Design Plan (working name)
 
-Status: Phases 0–3 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
+Status: Phases 0–4 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.2 is in `docs/spec/v0.2/spec.md` (v0.1 is archived). Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
 
 ## 1. Purpose and Scope
 
@@ -107,7 +107,7 @@ This section records the adopted baseline after the ten-question design review. 
   - negation;
   - tense, aspect, and modality;
   - speakers, clause type (assertion, question, command), and explicit `unspec` values.
-  Every frame role must be surface-realizable by a core `subject_role`/`object_role` slot or a dedicated role particle; v0.1 therefore excludes oblique `agent`/`patient`/`theme` roles unless a future revision adds role particles.
+  Every frame role must be surface-realizable by a core `subject_role`/`object_role` slot or a dedicated role particle; v0.2 therefore excludes oblique `agent`/`patient`/`theme` roles unless a future revision adds role particles.
 - **Explicit scope and anaphora.** Pronouns and anaphoric expressions must resolve to exactly one accessible antecedent, or carry an explicit reference tag or unresolved/deictic marker recognized by the checker. Dangling or ambiguous references are errors. Quantifier scope and negation scope have defined syntax and a deterministic reading; optional explicit reference tags handle difficult discourse cases.
 - **Document-local consistency.** Declared facts and attributes within a document are checked for explicit contradictions. Open-world inference and commonsense entailment are outside the core semantic contract.
 - **Discourse features.** Cross-linguistically variable categories—evidentiality, clusivity, honorifics/politeness, definiteness, countability—are represented in the AST when marked and set to `unspec` when not.
@@ -117,7 +117,7 @@ This section records the adopted baseline after the ten-question design review. 
 - **Two-tier root inventory; v1 ships Core only.**
   - *Core tier (v1):* roughly **600–800** high-frequency concepts, small enough to fit in a single LLM system prompt or cacheable context and to prove compounding and derivation before lexical expansion.
   - *Extended tier (later):* growing toward roughly **1,500–4,000** atomic roots total, added only after the core grammar and derivation rules have been validated.
-- **Versioned, namespaced registry.** The lexicon is a versioned registry (`v0.1`, `v0.2`, and so on) with explicit namespace rules defined before extended roots are added, so new roots cannot collide with existing roots or derived compounds. Every document or envelope records the lexicon version it expects.
+- **Versioned, namespaced registry.** The lexicon is a versioned registry (`v0.1`, `v1.0`, and future versions) with explicit namespace rules defined before extended roots are added, so new roots cannot collide with existing roots or derived compounds. Every document or envelope records the lexicon version it expects.
 - **Concept selection by cross-lingual mining.** Use multilingual sentence embeddings, WordNet, ConceptNet, and Universal Dependencies across typologically diverse languages (including the benchmark languages in Section 5.4) to find concepts frequent across language families and to avoid European overrepresentation.
 - **Form assignment with light constraints.** Optimize roots primarily for:
   1. **Zipf-weighted length:** shortest roots for the most frequent concepts.
@@ -222,7 +222,8 @@ An extra clusivity stress test—**Tagalog** or **Indonesian**—is planned for 
 - **Optional schema parity.** `[project.optional-dependencies] dev` includes `jsonschema`, `z3-solver`, and `ruff`; `tests/test_schema_parity.py` cross-checks the bundled validator against Draft 2020-12 when `jsonschema` is installed (and skips cleanly otherwise). The shipped v0.1 affix/particle mappings also have a golden inventory test so accidental form/value swaps fail loudly.
 - **Packaging hardening.** Packaged-first data lookup with repository fallback is verified for wheels, sdists, and editable installs. `importlib.resources` can replace filesystem paths later if non-filesystem loaders become a target.
 - **Translation-guide constraints (Phase 5 prompt specification).** Document for translators: (1) `vesaso` is a per-occurrence unspecified argument, never a shared constant; `re{unresolved}` explicitly declines anaphoric resolution; `re{tag}` on a pronoun resolves to a bound tag while on a non-pronoun head it binds one; (2) distinct tagged referents are identified by tag (same-tag mentions share identity even when definiteness/quantifier differ; distinct tags stay distinct), while untagged description-identical mentions share the bounded checker signature—tag distinct referents with `re{...}` when they must be distinguished and prefer one canonical tag per entity; (3) `reference` nodes carry only `number` and `clusivity`, so quantified/definite pronoun meanings ("everyone", "them") must use full NPs or be recorded as assumptions, not invented prefix features on pronouns; (4) `vesaso`/`unspec` and explicit unresolved markers must survive round-trip translation unchanged.
-- **Document wrapper and tooling.** The Phase 5 Markdown wrapper must strip/route non-prose structures (headings, code spans, footnote definition lines, etc.) before calling `Parser`; `Parser` itself expects native prose lines and takes footnote definitions separately. The Tree-sitter grammar for editor tooling remains a separate Phase 4/5 tooling deliverable.
+- **Document wrapper and tooling.** The Phase 5 Markdown wrapper must strip/route non-prose structures (headings, code spans, footnote definition lines, etc.) before calling `Parser`; `Parser` itself expects native prose lines and takes footnote definitions separately. The Tree-sitter grammar for editor tooling is scheduled in `grammar/tree-sitter/README.md` as a separate Phase 5 tooling deliverable (deferred from Phase 4; the Lark LALR(1) reference grammar is authoritative).
+- **Phase 4 artifacts.** `tools/build_core_lexicon.py` validates the concept inventory, writes `data/lexicon/v1.0/roots.json`, and generates the word-length, edit-distance, tokenizer, concept, derivation, and held-out coverage reports under `docs/reports/v1.0/`. Form assignment is deterministic given the target tokenizer JSON files; the checked-in `concepts.json` records the selected forms and audited token counts. `data/lexicon/registry.json` freezes the `sample` namespace (v0.1) and registers the active `core` namespace (v1.0).
 
 ## 6. Proposed Repository Layout
 
@@ -308,8 +309,10 @@ Phase 4 also closes the surface-expressibility gaps before root scale-up:
 
 *Exit criteria:* coverage target met on a held-out document sample; v1 is core-only; tokenizer, word-length, and edit-distance reports generated; no root-form collisions; number/unit and embedded-clause decisions recorded in a versioned spec revision or explicit out-of-scope note.
 
+*Status:* **Complete (2026-12-23).** Specification v0.2 (`docs/spec/v0.2/spec.md`, AST schema v0.2) records the resolved Phase 4 decisions. `data/lexicon/v1.0/` contains the normative core lexicon: 700 content roots (270 E, 240 P, 120 M, 20 A, 50 N including 31 cardinals, 15 units, and 4 time words) plus 7 reserved grammatical roots. Class-N roots count toward the 600–800 target. Predicate frames are complete and surface-realizable; all non-seed predicate frames permit optional common adjunct roles (instrument, location, time, cause, purpose, comitative, manner) while the frozen seed frames remain unchanged. `data/lexicon/registry.json` implements the v1.0 namespace registry (`sample` frozen, `core` active, `extended` reserved). The 570/700 concepts mapped to Concepticon used cross-linguistic List-2018 ranks plus English frequency fallback and benchmark-language semantic coverage; `tools/build_core_lexicon.py` and `docs/reports/v1.0/` provide word-length, edit-distance, Qwen3.5-4B/Gemma-4-E4B tokenizer, concept, derivation-coverage (19,930 legal depth≤2 forms; 3,270 single-step round-trip checks), and 100% held-out-sample coverage reports. Embedded subclauses are explicitly out of scope for v0.2 surface syntax (§4.9); `proposition` remains an envelope/tooling node. The Tree-sitter grammar is deferred to Phase 5 tooling.
+
 ### Phase 5 — Document Translation Pipeline and Benchmark
-Build the plain-Markdown document wrapper with optional JSON/YAML metadata sidecar, synthetic corpus generation, and the round-trip harness with an off-the-shelf LLM baseline (prompt-sized core lexicon) across the eight benchmark languages in Section 5.4. The wrapper routes headings, code spans, and footnote definitions separately so they are never passed to `Parser` as native prose sentences. Write the translation prompt guide covering `vesaso`/`unspec` per-occurrence identity, explicit `re{unresolved}`, pronoun-vs-head `re{tag}` binding, one canonical tag per entity, tagged-vs-untagged contradiction signatures, and the absence of quantified/definite pronoun prefixes (Section 5.5). Evaluate whether structured `proposition` links for `assumptions` and semantic use of `discourse_relations` are needed for the baseline (v0.1 currently checks them structurally only); record any target-language default choices as translation assumptions rather than overwriting `unspec`.
+Build the plain-Markdown document wrapper with optional JSON/YAML metadata sidecar, synthetic corpus generation, and the round-trip harness with an off-the-shelf LLM baseline (prompt-sized core lexicon) across the eight benchmark languages in Section 5.4. The wrapper routes headings, code spans, and footnote definitions separately so they are never passed to `Parser` as native prose sentences. Write the translation prompt guide covering `vesaso`/`unspec` per-occurrence identity, explicit `re{unresolved}`, pronoun-vs-head `re{tag}` binding, one canonical tag per entity, tagged-vs-untagged contradiction signatures, and the absence of quantified/definite pronoun prefixes (Section 5.5). Evaluate whether structured `proposition` links for `assumptions` and semantic use of `discourse_relations` are needed for the baseline (v0.2 currently checks them structurally only); record any target-language default choices as translation assumptions rather than overwriting `unspec`.
 
 *Exit criteria:* reproducible baseline metrics for formal validity and semantic fidelity across English, Spanish, Russian, Arabic (MSA), Mandarin Chinese, Japanese, Turkish, and Swahili; sidecar validates against its schema; Markdown wrapper handles footnotes/code/headings without parser workarounds; translation guide frozen for the baseline.
 
@@ -350,7 +353,7 @@ The ten design questions are resolved as follows. Details appear in Sections 4�
 | :--- | :--- | :--- |
 | 1 | Grammar architecture | Hybrid with canonical neutral **SVO** order; explicit role/attachment markers for moved arguments or ambiguous adjuncts; parser normalizes every licensed reordering to the same canonical AST. |
 | 2 | Word-class marking | Regular suffix word classes plus a closed free-particle set; hard boundary between bound suffixes (class, tense/aspect, number, derivation) and operator/structure particles; minimal four-to-five suffix classes. |
-| 3 | Vocabulary sizing | 600–800 core roots for v1, shipped core-only; extended 1,500–4,000-root total later under a versioned, namespaced registry (`v0.1`, `v0.2`). |
+| 3 | Vocabulary sizing | 600–800 core roots for v1 (v1.0 core ships 700 content roots + 7 grammatical), shipped core-only; extended 1,500–4,000-root total later under a versioned, namespaced registry (`v0.1`, `v1.0`, future versions). |
 | 4 | Root form strategy | Frequency/Zipf-weighted length, minimum edit-distance separation for antonyms/co-hyponyms, and tokenizer compactness; no semantic taxonomy encoding, at most one subtle broad meta-class cue. |
 | 5 | Formal logic depth | Bounded event/predicate AST as the v1 ceiling; mandatory checks for parse uniqueness, valency, reference, scope/polarity, and document-local contradictions; optional Z3/SMT/Prolog export for external domain rules. |
 | 6 | Phonology details | `y` = `/j/`, `j` = `/dʒ/`, `ch`/`sh`/`zh`/`ts` digraphs, `/x/` dropped; native vocabulary logically lowercase with cosmetic sentence-start capitalization stripped, never semantic capitalization. |
@@ -374,10 +377,10 @@ No public package or release should ship under the name "Interlingua."
 
 ### 10.2 Specification Choices Still Open
 
-These are implementation details, not reopened design questions. Choices closed by spec v0.1
-(`docs/spec/v0.1/spec.md`) are recorded there; the still-open items remain for later phases.
+These are implementation details, not reopened design questions. Choices closed by spec v0.2
+(`docs/spec/v0.2/spec.md`) are recorded there; the still-open items remain for later phases.
 
-Resolved in spec v0.1:
+Resolved in spec v0.2:
 
 - structural proper-name marker, particle/prefix syntax, and hyphen grammar — `zo` marker,
   hyphen-chained name atoms, footnote/entity mapping (§4.7);
@@ -386,19 +389,19 @@ Resolved in spec v0.1:
   `[^n-<slug>]` mapping fields (§4.7);
 - stress rule and digraph boundary rules — strict `CV` syllables, penultimate stress, digraph
   integrity (§2.2–2.3);
-- canonical AST JSON schema — AST schema v0 (revision 0.1) in `docs/spec/v0.1/ast.schema.json`;
+- canonical AST JSON schema — AST schema v0.2 in `docs/spec/v0.2/ast.schema.json`;
 - bounded logic-checker contract and diagnostic categories (§6.4) and opt-in
-  SMT-LIB 2 / Prolog export formats (§6.5, `docs/logic.md`).
+  SMT-LIB 2 / Prolog export formats (§6.5, `docs/logic.md`);
+- the concrete 700-concept v1.0 core root list and deterministic form assignments, plus the
+  versioned namespace registry (`sample` frozen, `core` active, `extended` reserved) — v1.0
+  core lexicon and `data/lexicon/registry.json` (§8.1, §9);
+- canonical number/unit/time (`-ko`, class `N`) syntax and `time`/`quantity` compilation;
+  class-N roots count toward the 600–800 core-root target (§4.8, §9);
+- embedded subclauses / communicative predicates using `proposition` nodes — explicitly out of
+  scope for v0.2 surface syntax; `proposition` remains an envelope/tooling extension (§4.9).
 
 Still open for later phases:
 
-- the concrete 600–800-root core list, form assignments, and namespace naming scheme (Phase 4);
-- canonical number/unit (`-ko`, class `N`) syntax and `time`/`quantity` compilation, and whether
-  `N` roots are counted in the core inventory (Phase 4; loader already enforces frame-role
-  reachability and the closed reserved-root set);
-- embedded subclauses / communicative predicates using `proposition` nodes, and whether the
-  v0.1 surface grammar is extended or `proposition` remains an envelope/tooling extension
-  (Phase 4/5 or v0.2);
 - structured `assumptions` content or `proposition` links and semantic use of
   `discourse_relations` in contradiction checking (Phase 5 or later revision);
 - pronoun expression breadth: `reference` nodes carry only `number` and `clusivity`, so
@@ -413,6 +416,8 @@ Still open for later phases:
   quantifier lowering, and a packaged Prolog `prove/1` companion module (docs snippet and
   `extra_clauses` now exist);
 - the JSON/YAML envelope schema (Phase 5);
-- the Tree-sitter grammar and Markdown wrapper (Phase 4/5 tooling checklist);
+- canonical surface syntax for range/approximate quantities and calendar dates (envelope/tooling
+  constructs in v0.2; possible future grammar revision);
+- the Tree-sitter grammar and Markdown wrapper (Phase 5 tooling checklist);
 - final pinned model checkpoints/revisions and any benchmark language substitutions (French for
   Spanish or Polish for Russian) if data availability requires them (Phase 6/7).

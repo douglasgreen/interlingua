@@ -3,7 +3,7 @@
 The parser combines the Phase 1 context-aware tokenizer and morphology engine
 with the token-level Lark grammar in ``grammar/interlingua.lark``. It accepts
 canonical SVO clauses and every licensed reordering, then compiles the syntax
-tree to the canonical semantic AST defined by spec v0.1 §6.
+tree to the canonical semantic AST defined by spec v0.2 §6.
 """
 
 from __future__ import annotations
@@ -552,7 +552,7 @@ class _Compiler:
         record = self._record(token)
         if record.analysis is None or record.analysis.word_class != "A":
             raise CompilationError("manner head must be an adjunct word in class A (-ro)")
-        # AST schema v0.1 has no separate adjunct node type; preserve the lexeme
+        # AST schema v0.2 has no separate adjunct node type; preserve the lexeme
         # in an entity-shaped argument with all features unspecified.
         node = {
             "node_type": "entity",
@@ -572,6 +572,8 @@ class _Compiler:
         data = self._data(child)
         if data == "entity_np":
             return self._compile_entity_np(child)
+        if data == "quantity_np":
+            return self._compile_quantity_np(child)
         if data == "bare_np":
             return self._compile_bare_np(self._single_tree(child))
         raise CompilationError(f"unknown unmarked NP form {data!r}")
@@ -586,6 +588,99 @@ class _Compiler:
         if record.particle is None:
             raise CompilationError("NP prefix is not a particle")
         return record.particle.value
+
+    def _compile_quantity_np(self, tree: Tree) -> _NPResult:
+        """Compile a class-N quantity/time phrase (spec v0.2 §4.8)."""
+
+        analyses: list[MorphAnalysis] = []
+        for child in tree.children:
+            if not isinstance(child, LarkToken) or child.type != "WORD_N":
+                raise CompilationError("unexpected child in quantity phrase")
+            record = self._record(child)
+            if record.analysis is None:
+                raise CompilationError("number/unit word is not a valid content word")
+            analysis = record.analysis
+            if analysis.word_class != "N":
+                raise CompilationError("quantity phrase requires class N (-ko) words")
+            if analysis.derivations:
+                raise CompilationError("class N words cannot carry derivations")
+            analyses.append(analysis)
+        if len(analyses) not in {1, 2}:
+            raise CompilationError(
+                "quantity phrase must contain one or two class N words"
+            )
+
+        first = analyses[0].root
+        if len(analyses) == 2:
+            second = analyses[1].root
+            if first.numeric_value is None:
+                raise CompilationError(
+                    "a two-word quantity/time phrase must begin with a number word"
+                )
+            if second.unit is None:
+                raise CompilationError(
+                    "the second word of a quantity/time phrase must be a unit word"
+                )
+            if second.time_kind == "duration":
+                return _NPResult(
+                    node={
+                        "node_type": "time",
+                        "kind": "duration",
+                        "value": first.numeric_value,
+                        "unit": second.unit,
+                    }
+                )
+            return _NPResult(
+                node={
+                    "node_type": "quantity",
+                    "kind": "exact",
+                    "value": first.numeric_value,
+                    "unit": second.unit,
+                }
+            )
+
+        if first.numeric_value is not None:
+            return _NPResult(
+                node={
+                    "node_type": "quantity",
+                    "kind": "exact",
+                    "value": first.numeric_value,
+                    "unit": "unspec",
+                }
+            )
+        if first.unit is not None:
+            if first.time_kind == "duration":
+                return _NPResult(
+                    node={
+                        "node_type": "time",
+                        "kind": "duration",
+                        "value": "unspec",
+                        "unit": first.unit,
+                    }
+                )
+            return _NPResult(
+                node={
+                    "node_type": "quantity",
+                    "kind": "unspec",
+                    "value": "unspec",
+                    "unit": first.unit,
+                }
+            )
+        if first.time_kind in {"absolute", "relative"} and first.time_value:
+            return _NPResult(
+                node={
+                    "node_type": "time",
+                    "kind": first.time_kind,
+                    "value": first.time_value,
+                }
+            )
+        if first.time_kind == "unspec":
+            return _NPResult(
+                node={"node_type": "time", "kind": "unspec", "value": "unspec"}
+            )
+        raise CompilationError(
+            f"class-N root {first.form!r} lacks a number/unit/time interpretation"
+        )
 
     def _compile_entity_np(self, tree: Tree) -> _NPResult:
         features: dict[str, str] = {}
@@ -702,7 +797,7 @@ class _Compiler:
             raise CompilationError(
                 "pronoun phrases support only clusivity (and explicit unspec "
                 "prefixes); other NP prefixes and modifiers cannot be represented "
-                "in the v0.1 reference AST"
+                "in the v0.2 reference AST"
             )
 
         clusivity = features.get("clusivity", "unspec")
@@ -964,7 +1059,7 @@ class Parser:
     ----------
     lexicon:
         Lexicon used for morphology validation and predicate frames. Defaults
-        to the checked-in v0.1 sample lexicon.
+        to the checked-in v1.0 core lexicon.
     engine:
         Optional pre-built :class:`MorphologyEngine` (overrides *lexicon*).
     footnote_definitions:
@@ -1117,15 +1212,12 @@ class Parser:
             analysis = classification.analysis
             if analysis is None:  # pragma: no cover - classifier guarantees it
                 raise ParseError("content word classification missing analysis")
-            if analysis.word_class == "N":
-                raise ParseError(
-                    "number/unit words (class N) are not licensed by v0.1 clause syntax"
-                )
             grammar_type = {
                 "E": "WORD_E",
                 "P": "WORD_P",
                 "M": "WORD_M",
                 "A": "WORD_A",
+                "N": "WORD_N",
             }.get(analysis.word_class)
             if grammar_type is None:
                 raise ParseError(f"unsupported word class {analysis.word_class!r}")

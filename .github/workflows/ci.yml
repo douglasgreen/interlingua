@@ -45,7 +45,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Lint
-        run: ruff check src tests setup.py
+        run: ruff check src tests setup.py tools
       - name: Run tests (z3 + jsonschema parity active)
         run: python -m unittest discover -s tests -t . -v
 
@@ -67,7 +67,7 @@ jobs:
           /tmp/interlingua-wheel-venv/bin/python -m pip install --upgrade pip
           /tmp/interlingua-wheel-venv/bin/python -m pip install dist/*.whl
           cd /tmp
-          /tmp/interlingua-wheel-venv/bin/python -c "from interlingua import GRAMMAR_PATH, AST_SCHEMA_PATH, Lexicon, Parser, validate_ast; assert GRAMMAR_PATH.is_file(); assert AST_SCHEMA_PATH.is_file(); assert Lexicon.load_default().version == 'v0.1'; ast = Parser().parse('zo Ana kasatope ju lubiso.'); validate_ast(ast); print('wheel smoke test passed')"
+          /tmp/interlingua-wheel-venv/bin/python -c "from interlingua import GRAMMAR_PATH, AST_SCHEMA_PATH, Lexicon, Parser, load_lexicon_registry, validate_ast; assert GRAMMAR_PATH.is_file(); assert AST_SCHEMA_PATH.is_file(); assert Lexicon.load_default().version == 'v1.0'; assert load_lexicon_registry()['registry_version'] == '1.0'; ast = Parser().parse('zo Ana palatope waliko dimeteko.'); validate_ast(ast); assert ast['sentences'][0]['event']['roles']['theme']['unit'] == 'm'; print('wheel smoke test passed')"
       - name: Smoke-test wheel built from sdist
         run: |
           python -m venv /tmp/interlingua-sdist-venv
@@ -78,4 +78,4 @@ jobs:
           /tmp/interlingua-sdist-venv/bin/python -m build --wheel --outdir /tmp/interlingua-sdist-wheel /tmp/interlingua-sdist/*
           /tmp/interlingua-sdist-venv/bin/python -m pip install /tmp/interlingua-sdist-wheel/*.whl
           cd /tmp
-          /tmp/interlingua-sdist-venv/bin/python -c "from interlingua import Parser, validate_ast, Lexicon; ast = Parser().parse('zo Ana kasatope ju lubiso.'); validate_ast(ast); assert Lexicon.load_default().version == 'v0.1'; print('sdist wheel smoke test passed')"
+          /tmp/interlingua-sdist-venv/bin/python -c "from interlingua import Parser, validate_ast, Lexicon; ast = Parser().parse('zo Ana kasatope ju lubiso.'); validate_ast(ast); assert Lexicon.load_default().version == 'v1.0'; assert Parser().parse('zo Ana palatope waliko dimeteko.')['sentences'][0]['event']['roles']['theme']['node_type'] == 'quantity'; print('sdist wheel smoke test passed')"

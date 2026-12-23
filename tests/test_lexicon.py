@@ -22,11 +22,24 @@ class DefaultLexiconTests(unittest.TestCase):
         cls.engine = MorphologyEngine(cls.lexicon)
 
     def test_metadata_and_counts(self) -> None:
-        self.assertEqual(self.lexicon.version, "v0.1")
-        self.assertEqual(self.lexicon.namespace, "sample")
+        self.assertEqual(self.lexicon.version, "v1.0")
+        self.assertEqual(self.lexicon.namespace, "core")
         self.assertEqual(len(self.lexicon.affixes), 28)
         self.assertEqual(len(self.lexicon.particles), 45)
-        self.assertGreaterEqual(len(self.lexicon.roots), 15)
+        self.assertEqual(len(self.lexicon.roots), 707)
+        self.assertEqual(
+            sum(1 for root in self.lexicon.roots.values() if root.is_content), 700
+        )
+        self.assertEqual(
+            sum(1 for root in self.lexicon.roots.values() if root.is_grammatical), 7
+        )
+
+    def test_frozen_sample_lexicon_still_loads(self) -> None:
+        sample = Lexicon.load_version("v0.1")
+        self.assertEqual(sample.version, "v0.1")
+        self.assertEqual(sample.namespace, "sample")
+        self.assertEqual(len(sample.roots), 17)
+        self.assertTrue(sample.root("kasa").is_content)
 
     def test_normative_affix_inventory(self) -> None:
         expected_word_classes = {"so": "E", "to": "P", "lo": "M", "ro": "A", "ko": "N"}

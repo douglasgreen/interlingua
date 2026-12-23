@@ -224,6 +224,7 @@ class MorphologyRegressionTests(unittest.TestCase):
                 "lexical_class": "N",
                 "kind": "content",
                 "gloss": "number",
+                "numeric_value": "9",
             }
         )
         lex = Lexicon.from_records(
@@ -242,11 +243,13 @@ class MorphologyRegressionTests(unittest.TestCase):
         for kwargs in ({"number": "plural"}, {"tense": "past"}):
             with self.assertRaises(MorphologyError):
                 eng.generate("saka", **kwargs)  # type: ignore[arg-type]
-        # Class N is not licensed in v0.1 clause syntax (parser rejects cleanly).
-        from interlingua import ParseError, Parser
+        # Spec v0.2 licenses class-N quantity phrases in argument slots.
+        from interlingua import Parser
 
-        with self.assertRaises(ParseError):
-            Parser(lexicon=lex).parse("sakako kasatope ju lubiso.")
+        ast = Parser(lexicon=lex).parse("sakako kasatope ju lubiso.")
+        subject = ast["sentences"][0]["event"]["roles"]["agent"]
+        self.assertEqual(subject["node_type"], "quantity")
+        self.assertEqual(subject["value"], "9")
 
     def lexicon_records(self, stem: str, key: str) -> list:
         import json

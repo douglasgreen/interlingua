@@ -1,7 +1,7 @@
 """Setuptools build configuration that bundles data files into distributions.
 
 Canonical grammar, lexicon, and schema files live at the repository root
-(``grammar/``, ``data/lexicon/``, and ``docs/spec/v0.1/ast.schema.json``) so the
+(``grammar/``, ``data/lexicon/``, and ``docs/spec/v0.2/ast.schema.json``) so the
 source checkout keeps one authoritative copy. This ``build_py`` step copies them
 into ``interlingua/data/`` inside the build tree, and ``MANIFEST.in`` includes
 the originals in sdists, so wheel, sdist-to-wheel, and editable installs all
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 # (source path relative to ROOT, destination path relative to interlingua/)
 BUNDLED_FILES = (
     ("grammar/interlingua.lark", "data/grammar/interlingua.lark"),
-    ("docs/spec/v0.1/ast.schema.json", "data/spec/v0.1/ast.schema.json"),
+    ("docs/spec/v0.2/ast.schema.json", "data/spec/v0.2/ast.schema.json"),
     ("data/lexicon/README.md", "data/lexicon/README.md"),
 )
 

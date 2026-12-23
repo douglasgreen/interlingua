@@ -1,0 +1,67 @@
+{
+  "lexicon_version": "v1.0",
+  "source_mode": "target-tokenizer-json",
+  "tokenizer_metadata": {
+    "qwen3.5-4b": {
+      "file": "qwen3.5-4b.json",
+      "bytes": 12807982,
+      "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "model": "Qwen/Qwen3.5-4B",
+      "source": "https://huggingface.co/Qwen/Qwen3.5-4B/resolve/main/tokenizer.json"
+    },
+    "gemma-4-e4b": {
+      "file": "gemma-4-e4b.json",
+      "bytes": 32156428,
+      "sha256": "91d9cf86906f78e197021fda88214d448e5c120665d0243a8e776e046986c6bc",
+      "model": "google/gemma-4-e4b-it",
+      "source": "https://huggingface.co/google/gemma-4-e4b-it/resolve/main/tokenizer.json"
+    }
+  },
+  "root_forms": {
+    "word_count": 700,
+    "tokenizers": {
+      "qwen3.5-4b": {
+        "name": "qwen3.5-4b",
+        "word_count": 700,
+        "total_tokens": 1289,
+        "mean_tokens": 1.841429,
+        "max_tokens": 2,
+        "single_token_words": 111,
+        "single_token_rate": 0.158571
+      },
+      "gemma-4-e4b": {
+        "name": "gemma-4-e4b",
+        "word_count": 700,
+        "total_tokens": 1259,
+        "mean_tokens": 1.798571,
+        "max_tokens": 2,
+        "single_token_words": 141,
+        "single_token_rate": 0.201429
+      }
+    }
+  },
+  "base_words": {
+    "word_count": 700,
+    "tokenizers": {
+      "qwen3.5-4b": {
+        "name": "qwen3.5-4b",
+        "word_count": 700,
+        "total_tokens": 1874,
+        "mean_tokens": 2.677143,
+        "max_tokens": 4,
+        "single_token_words": 0,
+        "single_token_rate": 0.0
+      },
+      "gemma-4-e4b": {
+        "name": "gemma-4-e4b",
+        "word_count": 700,
+        "total_tokens": 1840,
+        "mean_tokens": 2.628571,
+        "max_tokens": 4,
+        "single_token_words": 0,
+        "single_token_rate": 0.0
+      }
+    }
+  },
+  "note": "Root forms and base content words are evaluated with whitespace-free word-level tokenization (special tokens disabled). Lower mean token counts are preferred during form assignment."
+}

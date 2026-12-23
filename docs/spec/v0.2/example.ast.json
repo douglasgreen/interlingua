@@ -1,0 +1,60 @@
+{
+  "ast_version": "0.2",
+  "lang_version": "0.2",
+  "lexicon_version": "v1.0",
+  "document_id": "spec-example-1",
+  "sentences": [
+    {
+      "node_type": "sentence",
+      "id": "s1",
+      "clause_type": "assertion",
+      "polarity": "affirmative",
+      "modality": "unspec",
+      "evidentiality": "unspec",
+      "politeness": "unspec",
+      "operator_scope": [],
+      "event": {
+        "node_type": "event",
+        "id": "e1",
+        "predicate": {
+          "root": "kasa",
+          "derivations": [],
+          "gloss": "write"
+        },
+        "roles": {
+          "agent": {
+            "node_type": "name",
+            "id": "n1",
+            "surface": "Ana",
+            "original": "Ana",
+            "script": "unspec",
+            "entity_type": "unspec",
+            "gender": "unspec"
+          },
+          "patient": {
+            "node_type": "entity",
+            "id": "ent1",
+            "head": {
+              "root": "lubi",
+              "derivations": [],
+              "gloss": "book"
+            },
+            "features": {
+              "number": "unspec",
+              "definiteness": "indefinite",
+              "countability": "unspec",
+              "clusivity": "unspec",
+              "quantifier": "unspec",
+              "gender": "unspec"
+            },
+            "modifiers": []
+          }
+        },
+        "tense": "present",
+        "aspect": "unspec"
+      }
+    }
+  ],
+  "discourse_relations": [],
+  "assumptions": []
+}

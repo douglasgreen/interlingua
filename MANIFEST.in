@@ -1,7 +1,9 @@
 include LICENSE README.md pyproject.toml setup.py
-recursive-include grammar *.lark
+recursive-include grammar *.lark *.md
 recursive-include data/lexicon *.json *.md
-recursive-include docs/spec/v0.1 *.json *.md
+recursive-include docs/spec *.json *.md
+recursive-include docs/reports *.json
 recursive-include docs *.md
 recursive-include tests *.py *.json
 recursive-include data/corpora *.txt
+recursive-include tools *.py

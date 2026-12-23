@@ -53,8 +53,12 @@ adjunct_word: WORD_A
 // Unmarked noun phrase. Prefix features and modifiers attach only to
 // entity-word heads; names, literals, reference tags, and parenthesized
 // coordinated groups are bare heads.
-unmarked_np: entity_np | bare_np
+unmarked_np: entity_np | quantity_np | bare_np
 entity_np: quantifier? definiteness? countability? clusivity? modifier_word* WORD_E ref_tag?
+// Spec v0.2 §4.8: a class-N phrase is a number word with an optional unit
+// word (or a lone unit/time word). N words take no NP prefix features,
+// modifiers, or reference tags.
+quantity_np: WORD_N WORD_N?
 bare_np: name_np | literal_np | ref_np | np_group
 name_np: NAME_MARKER NAME ref_tag?
 literal_np: LITERAL ref_tag?
@@ -78,4 +82,4 @@ clusivity: CLUSIVITY
 %declare QUANTIFIER DEFINITENESS COUNTABILITY CLUSIVITY
 %declare CONJUNCTION DISJUNCTION
 %declare NAME_MARKER NAME LITERAL REF_TAG LPAREN RPAREN
-%declare WORD_E WORD_P WORD_M WORD_A
+%declare WORD_E WORD_P WORD_M WORD_A WORD_N

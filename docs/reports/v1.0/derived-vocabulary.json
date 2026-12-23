@@ -1,0 +1,425 @@
+{
+  "lexicon_version": "v1.0",
+  "content_root_class_counts": {
+    "A": 20,
+    "E": 270,
+    "M": 120,
+    "N": 50,
+    "P": 240
+  },
+  "valid_derivation_patterns": [
+    {
+      "root_class": "E",
+      "root_count": 270,
+      "derivation_depth": 0,
+      "chain_count": 1,
+      "forms": 270,
+      "sample_forms": [
+        {
+          "root": "yi",
+          "derivations": [],
+          "word": "yiso",
+          "word_class": "E"
+        }
+      ]
+    },
+    {
+      "root_class": "E",
+      "root_count": 270,
+      "derivation_depth": 1,
+      "chain_count": 5,
+      "forms": 1350,
+      "sample_forms": [
+        {
+          "root": "yi",
+          "derivations": [
+            "augmentative"
+          ],
+          "word": "yifoso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "collective"
+          ],
+          "word": "yifaso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "diminutive"
+          ],
+          "word": "yifiso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "member"
+          ],
+          "word": "yigeso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "resemblance"
+          ],
+          "word": "yifulo",
+          "word_class": "M"
+        }
+      ]
+    },
+    {
+      "root_class": "E",
+      "root_count": 270,
+      "derivation_depth": 2,
+      "chain_count": 24,
+      "forms": 6480,
+      "sample_forms": [
+        {
+          "root": "yi",
+          "derivations": [
+            "augmentative",
+            "augmentative"
+          ],
+          "word": "yifofoso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "augmentative",
+            "collective"
+          ],
+          "word": "yifofaso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "augmentative",
+            "diminutive"
+          ],
+          "word": "yifofiso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "augmentative",
+            "member"
+          ],
+          "word": "yifogeso",
+          "word_class": "E"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "augmentative",
+            "resemblance"
+          ],
+          "word": "yifofulo",
+          "word_class": "M"
+        },
+        {
+          "root": "yi",
+          "derivations": [
+            "collective",
+            "augmentative"
+          ],
+          "word": "yifafoso",
+          "word_class": "E"
+        }
+      ]
+    },
+    {
+      "root_class": "P",
+      "root_count": 240,
+      "derivation_depth": 0,
+      "chain_count": 1,
+      "forms": 240,
+      "sample_forms": [
+        {
+          "root": "zha",
+          "derivations": [],
+          "word": "zhato",
+          "word_class": "P"
+        }
+      ]
+    },
+    {
+      "root_class": "P",
+      "root_count": 240,
+      "derivation_depth": 1,
+      "chain_count": 6,
+      "forms": 1440,
+      "sample_forms": [
+        {
+          "root": "zha",
+          "derivations": [
+            "action"
+          ],
+          "word": "zhadaso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "actor"
+          ],
+          "word": "zhadeso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "instrument"
+          ],
+          "word": "zhadoso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "opposite"
+          ],
+          "word": "zhafeto",
+          "word_class": "P"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "place"
+          ],
+          "word": "zhaduso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "result"
+          ],
+          "word": "zhadiso",
+          "word_class": "E"
+        }
+      ]
+    },
+    {
+      "root_class": "P",
+      "root_count": 240,
+      "derivation_depth": 2,
+      "chain_count": 31,
+      "forms": 7440,
+      "sample_forms": [
+        {
+          "root": "zha",
+          "derivations": [
+            "action",
+            "augmentative"
+          ],
+          "word": "zhadafoso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "action",
+            "collective"
+          ],
+          "word": "zhadafaso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "action",
+            "diminutive"
+          ],
+          "word": "zhadafiso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "action",
+            "member"
+          ],
+          "word": "zhadageso",
+          "word_class": "E"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "action",
+            "resemblance"
+          ],
+          "word": "zhadafulo",
+          "word_class": "M"
+        },
+        {
+          "root": "zha",
+          "derivations": [
+            "actor",
+            "augmentative"
+          ],
+          "word": "zhadefoso",
+          "word_class": "E"
+        }
+      ]
+    },
+    {
+      "root_class": "M",
+      "root_count": 120,
+      "derivation_depth": 0,
+      "chain_count": 1,
+      "forms": 120,
+      "sample_forms": [
+        {
+          "root": "go",
+          "derivations": [],
+          "word": "golo",
+          "word_class": "M"
+        }
+      ]
+    },
+    {
+      "root_class": "M",
+      "root_count": 120,
+      "derivation_depth": 1,
+      "chain_count": 4,
+      "forms": 480,
+      "sample_forms": [
+        {
+          "root": "go",
+          "derivations": [
+            "augmentative"
+          ],
+          "word": "gofolo",
+          "word_class": "M"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "diminutive"
+          ],
+          "word": "gofilo",
+          "word_class": "M"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "opposite"
+          ],
+          "word": "gofelo",
+          "word_class": "M"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "quality"
+          ],
+          "word": "gogaso",
+          "word_class": "E"
+        }
+      ]
+    },
+    {
+      "root_class": "M",
+      "root_count": 120,
+      "derivation_depth": 2,
+      "chain_count": 17,
+      "forms": 2040,
+      "sample_forms": [
+        {
+          "root": "go",
+          "derivations": [
+            "augmentative",
+            "augmentative"
+          ],
+          "word": "gofofolo",
+          "word_class": "M"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "augmentative",
+            "diminutive"
+          ],
+          "word": "gofofilo",
+          "word_class": "M"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "augmentative",
+            "opposite"
+          ],
+          "word": "gofofelo",
+          "word_class": "M"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "augmentative",
+            "quality"
+          ],
+          "word": "gofogaso",
+          "word_class": "E"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "diminutive",
+            "augmentative"
+          ],
+          "word": "gofifolo",
+          "word_class": "M"
+        },
+        {
+          "root": "go",
+          "derivations": [
+            "diminutive",
+            "diminutive"
+          ],
+          "word": "gofifilo",
+          "word_class": "M"
+        }
+      ]
+    },
+    {
+      "root_class": "A",
+      "root_count": 20,
+      "derivation_depth": 0,
+      "chain_count": 1,
+      "forms": 20,
+      "sample_forms": [
+        {
+          "root": "leye",
+          "derivations": [],
+          "word": "leyero",
+          "word_class": "A"
+        }
+      ]
+    },
+    {
+      "root_class": "N",
+      "root_count": 50,
+      "derivation_depth": 0,
+      "chain_count": 1,
+      "forms": 50,
+      "sample_forms": [
+        {
+          "root": "base",
+          "derivations": [],
+          "word": "baseko",
+          "word_class": "N"
+        }
+      ]
+    }
+  ],
+  "total_labeled_derived_forms_depth_le_2": 19930,
+  "single_step_round_trip_checked": 3270
+}

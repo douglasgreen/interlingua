@@ -1,7 +1,7 @@
 """Canonical semantic AST constants and JSON Schema validation.
 
 The project ships the AST schema as a JSON Schema draft 2020-12 document in
-``docs/spec/v0.1/ast.schema.json``. This module implements the subset of JSON
+``docs/spec/v0.2/ast.schema.json``. This module implements the subset of JSON
 Schema draft 2020-12 keywords used by the AST and lexicon schemas so validation
 does not require an external dependency:
 
@@ -27,16 +27,16 @@ from typing import Any, Mapping
 
 from .errors import ASTValidationError
 
-AST_VERSION = "0.1"
-LANG_VERSION = "0.1"
+AST_VERSION = "0.2"
+LANG_VERSION = "0.2"
 
 PACKAGE_DATA_DIR = Path(__file__).resolve().parent / "data"
-_PACKAGED_AST_SCHEMA = PACKAGE_DATA_DIR / "spec" / "v0.1" / "ast.schema.json"
+_PACKAGED_AST_SCHEMA = PACKAGE_DATA_DIR / "spec" / "v0.2" / "ast.schema.json"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AST_SCHEMA_PATH = (
     _PACKAGED_AST_SCHEMA
     if _PACKAGED_AST_SCHEMA.is_file()
-    else REPO_ROOT / "docs" / "spec" / "v0.1" / "ast.schema.json"
+    else REPO_ROOT / "docs" / "spec" / "v0.2" / "ast.schema.json"
 )
 
 
@@ -76,7 +76,7 @@ def validate_ast(
     schema: Mapping[str, Any] | None = None,
     schema_path: str | Path | None = None,
 ) -> None:
-    """Validate *ast* against the v0.1 AST schema (or a supplied *schema*).
+    """Validate *ast* against the v0.2 AST schema (or a supplied *schema*).
 
     Raises :class:`ASTValidationError` with the offending JSON path on failure.
     """

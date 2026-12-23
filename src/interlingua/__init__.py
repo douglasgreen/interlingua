@@ -1,10 +1,11 @@
 """Interlingua (working name) reference implementation.
 
 Provides phonology/orthography validation, structural names and foreign
-literals, the versioned lexicon schema/loader, morphology, the Phase 2
-deterministic parser and canonical AST compiler, and the Phase 3 bounded
-logic checker with opt-in solver exports. The working project name is a
-placeholder pending the Phase 7 rename gate.
+literals, the versioned lexicon schema/loader with the Phase 4 v1.0 core
+lexicon and namespace registry, morphology, the deterministic parser and
+canonical AST compiler (including class-N quantity/time phrases), and the
+bounded logic checker with opt-in solver exports. The working project name
+is a placeholder pending the Phase 7 rename gate.
 """
 
 from .ast import (
@@ -51,11 +52,16 @@ from .solvers import (
 )
 from .lexer import Token, TokenKind, tokenize
 from .lexicon import (
+    CORE_LEXICON_VERSION,
+    DEFAULT_LEXICON_VERSION,
+    SAMPLE_LEXICON_VERSION,
     AffixEntry,
     Lexicon,
     ParticleEntry,
     PredicateFrame,
     RootEntry,
+    lexicon_directory,
+    load_lexicon_registry,
 )
 from .morphology import (
     Inflection,
@@ -78,6 +84,14 @@ from .phonology import (
     validate_root_form,
     validate_syllable,
 )
+from .tokenizer import (
+    TokenizerSummary,
+    batch_token_counts,
+    count_tokens,
+    evaluate_tokenizers,
+    summarize_tokenizer,
+    word_token_cost,
+)
 from .structures import (
     NameMapping,
     ResolvedName,
@@ -98,6 +112,8 @@ __all__ = [
     "AffixEntry",
     "CheckResult",
     "CompilationError",
+    "CORE_LEXICON_VERSION",
+    "DEFAULT_LEXICON_VERSION",
     "DIGRAPHS",
     "Diagnostic",
     "GRAMMAR_PATH",
@@ -120,6 +136,7 @@ __all__ = [
     "PredicateFrame",
     "ResolvedName",
     "RootEntry",
+    "SAMPLE_LEXICON_VERSION",
     "SINGLE_CONSONANTS",
     "SolverExportError",
     "SolverUnavailableError",
@@ -128,14 +145,20 @@ __all__ = [
     "TokenClassification",
     "TokenKind",
     "TokenizeError",
+    "TokenizerSummary",
     "VOWELS",
+    "batch_token_counts",
     "check_ast",
     "check_text",
+    "count_tokens",
+    "evaluate_tokenizers",
     "encode_literal_token",
     "export_prolog",
     "export_smtlib",
     "is_syllable",
+    "lexicon_directory",
     "load_ast_schema",
+    "load_lexicon_registry",
     "normalize_native_case",
     "parse",
     "parse_document",
@@ -152,11 +175,13 @@ __all__ = [
     "split_syllables",
     "stress_index",
     "stressed_syllable",
+    "summarize_tokenizer",
     "tokenize",
     "validate_ast",
     "validate_json_schema",
     "validate_native_word_shape",
     "validate_root_form",
     "validate_syllable",
+    "word_token_cost",
     "z3_available",
 ]

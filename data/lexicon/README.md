@@ -1,18 +1,25 @@
 # Interlingua lexicon data
 
-Versioned lexicon data lives under `v<major>.<minor>/`. Language
-specification v0.1 uses the sample registry in `v0.1/`:
+Versioned lexicon data lives under `v<major>.<minor>/`. Spec v0.2 uses the
+v1.0 core lexicon in `v1.0/` as the default (`Lexicon.load_default()`); the
+frozen v0.1 sample remains available via `Lexicon.load_version("v0.1")` or
+`Lexicon.load(...)`.
 
-- `v0.1/affixes.json` — the closed bound-suffix inventory (word class,
-  number, tense, aspect, and derivation suffixes). These forms are normative
-  for spec v0.1.
-- `v0.1/particles.json` — the closed free-particle inventory (clause
+- `v0.1/` — frozen Phase 1–3 sample registry (`namespace: sample`).
+- `v1.0/affixes.json` — the closed bound-suffix inventory (word class,
+  number, tense, aspect, and derivation suffixes), inherited from spec v0.1.
+- `v1.0/particles.json` — the closed free-particle inventory (clause
   operators, role markers, NP prefix particles, connectives, and the `zo`
-  name marker).
-- `v0.1/roots.json` — root records. Content roots in this sample file are
-  illustrative and non-normative; the closed set of reserved grammatical
-  roots (`mira`, `selu`, `tavi`, `zalu`, `ziru`, `kave`, `vesa`) is
-  normative for spec v0.1.
+  name marker), inherited from spec v0.1.
+- `v1.0/roots.json` — the normative **700 content roots + 7 reserved
+  grammatical roots** of the v1 core lexicon (namespace `core`). Every
+  content predicate root has a complete surface-realizable predicate frame;
+  class-N roots carry `numeric_value`, `unit`, or `time_kind`/`time_value`
+  metadata for v0.2 quantity/time compilation.
+- `v1.0/concepts.json` — the auditable concept inventory with glosses,
+  lexical classes, domains, separation groups, frequency ranks, Concepticon
+  mappings, and deterministic form assignments.
+- `registry.json` — the versioned namespace registry (see below).
 
 ## Schemas
 
@@ -44,19 +51,53 @@ goal, manner`, omitting the two core roles). The same checks apply whether a
 `Lexicon` is built from JSON records/files or constructed directly from
 `RootEntry`/`AffixEntry`/`ParticleEntry` objects.
 
+The v1.0 class-N roots are validated by the loader: metadata is permitted only on
+content class-N roots, `numeric_value` is a canonical signed decimal string,
+`unit` is a normalized symbol, and duration roots require a unit while concrete
+time words require `time_value`. Existing v0.1 files without N metadata continue
+to load and validate.
+
 ## Versioning and namespaces
 
 `lexicon_version` uses `vMAJOR.MINOR`. Every file in a lexicon release records
-the same version and namespace. The concrete namespace registry rules are
-scheduled for Phase 4; the Phase 1 sample uses namespace `sample`.
+the same version and namespace. The machine-readable namespace registry is
+`registry.json`; its rules are normative in spec v0.2 §8.1:
+
+- namespace slugs match `^[a-z][a-z0-9-]*$` and are registered to one tier;
+- every file in a release agrees on `lexicon_version` and `namespace`;
+- root forms are globally reserved across versions and cannot be reassigned to
+  a different gloss/class/frame;
+- new roots require a new lexicon version and must not collide with existing
+  roots, affixes, particles, reserved roots, or derived content words;
+- `sample` (v0.1) is frozen, `core` (v1.0) is active; future namespaces use new
+  registered slugs (for example `extended` is reserved for the later tier).
+
+## Phase 4 reports
+
+Generated reports live in `docs/reports/v1.0/`:
+
+- `word-lengths.json` — root/base-word syllable distribution and frequency
+  quartiles (Zipf-weighted length);
+- `edit-distance.json` — separation-group pairwise distances and near-collision
+  audit (frozen v0.1 seed pairs are the only distance-1 legacy pairs);
+- `tokenizers.json` — Qwen3.5-4B and Gemma-4-E4B tokenizer compactness metrics;
+- `concepts.json` — concept inventory, semantic domains, Concepticon coverage;
+- `derived-vocabulary.json` — productive derivation-chain counts and round-trip
+  checks;
+- `coverage.json` — held-out English content-concept coverage sample.
+
+Re-run the generator with `python tools/build_core_lexicon.py` (form
+recomputation additionally needs `tokenizers` and `--tokenizer-json NAME=PATH`).
 
 ## Loading
 
 ```python
 from interlingua import Lexicon, MorphologyEngine
 
-lexicon = Lexicon.load_default()       # data/lexicon/v0.1
+lexicon = Lexicon.load_default()       # data/lexicon/v1.0 (core)
 engine = MorphologyEngine(lexicon)
 assert engine.generate("kasa", derivations=["actor"]) == "kasadeso"
 assert engine.analyze("lubisoni").number == "plural"
+assert lexicon.root("wali").numeric_value == "1"
+assert Lexicon.load_version("v0.1").namespace == "sample"
 ```

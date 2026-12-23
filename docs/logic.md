@@ -3,7 +3,7 @@
 Status: Phase 3 complete (2026-12-23). This document describes the bounded
 logic checker in `src/interlingua/logic.py` and the opt-in external solver
 adapters in `src/interlingua/solvers.py`. The normative language rules remain
-in [`docs/spec/v0.1/spec.md`](spec/v0.1/spec.md) (§6.4–6.5); this document
+in [`docs/spec/v0.2/spec.md`](spec/v0.2/spec.md) (§6.4–6.5); this document
 records the implementation contract, diagnostic codes, and practical usage.
 
 ## Scope
@@ -79,7 +79,7 @@ used by the shipped schemas and are not part of this subset.
 
 ### 1. Canonical AST and structural integrity
 
-- The document validates against `docs/spec/v0.1/ast.schema.json`.
+- The document validates against `docs/spec/v0.2/ast.schema.json`.
 - All node ids (including discourse relations and assumptions) are unique and
   match the schema id pattern.
 - Modifier arrays are deduplicated and sorted lexicographically by
@@ -125,6 +125,16 @@ used by the shipped schemas and are not part of this subset.
 - A content `P` root without a frame fails with `missing_predicate_frame`
   (predicate frames are optional on lexicon `P` roots at load time so minimal
   lexicons can be tested, but required for predicate use).
+- Spec v0.2 class-N words compile in the parser to `quantity`/`time` argument
+  nodes from lexicon metadata (`numeric_value`, `unit`, `time_kind`,
+  `time_value`); they are valid arguments wherever an unmarked/marked NP is
+  licensed but never appear as lexeme references. The checker validates them
+  through the AST schema, accepts them in role slots, and includes
+  `(kind, value, [upper], unit)` in contradiction signatures and solver
+  argument constants. They are exported as ordinary argument terms.
+- Tagged heads, references, and `time`/`quantity` signatures follow the same
+  identity rules across checker contradiction checks and solver exports
+  (documented in spec §6.4–6.5 and `tests/test_logic.py`).
 
 ### 3. References, tags, and anaphora
 

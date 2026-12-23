@@ -1,6 +1,6 @@
 """Structural names, foreign literals, reference tags, and name mappings.
 
-Specification v0.1 §4.7: native vocabulary is ASCII, while structurally
+Specification v0.2 §4.7: native vocabulary is ASCII, while structurally
 delimited proper names and quoted foreign literals may retain arbitrary
 Unicode. Structural spans are opaque and are never case-folded or inflected.
 """

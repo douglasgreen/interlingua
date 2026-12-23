@@ -51,9 +51,9 @@ class ParserConformanceTests(unittest.TestCase):
             with self.subTest(text=text):
                 ast = self.parser.parse(text)
                 validate_ast(ast)
-                self.assertEqual(ast["ast_version"], "0.1")
-                self.assertEqual(ast["lang_version"], "0.1")
-                self.assertEqual(ast["lexicon_version"], "v0.1")
+                self.assertEqual(ast["ast_version"], "0.2")
+                self.assertEqual(ast["lang_version"], "0.2")
+                self.assertEqual(ast["lexicon_version"], "v1.0")
                 self.assertEqual(ast["discourse_relations"], [])
                 self.assertEqual(ast["assumptions"], [])
                 # Deterministic recompilation produces an identical AST and IDs.
@@ -135,7 +135,7 @@ class ParserAstTests(unittest.TestCase):
 
     def test_matches_checked_in_example_ast(self) -> None:
         expected = json.loads(
-            (ROOT / "docs" / "spec" / "v0.1" / "example.ast.json").read_text(
+            (ROOT / "docs" / "spec" / "v0.2" / "example.ast.json").read_text(
                 encoding="utf-8"
             )
         )
@@ -195,9 +195,9 @@ class ParserAstTests(unittest.TestCase):
     @staticmethod
     def _first_sentence_with_doc(sentence: dict) -> dict:
         return {
-            "ast_version": "0.1",
-            "lang_version": "0.1",
-            "lexicon_version": "v0.1",
+            "ast_version": "0.2",
+            "lang_version": "0.2",
+            "lexicon_version": "v1.0",
             "sentences": [sentence],
             "discourse_relations": [],
             "assumptions": [],

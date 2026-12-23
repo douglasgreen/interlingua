@@ -1,7 +1,7 @@
 """Productive morphology engine for Interlingua.
 
 Implements deterministic segmentation, type-checked derivation, inflection,
-generation, and the mechanical suffix/particle boundary from spec v0.1 §3.
+generation, and the mechanical suffix/particle boundary from spec v0.2 §3.
 """
 
 from __future__ import annotations

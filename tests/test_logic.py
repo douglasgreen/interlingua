@@ -1114,9 +1114,9 @@ class LogicRegressionTests(unittest.TestCase):
             }
             sents.append(s)
         doc = {
-            "ast_version": "0.1",
-            "lang_version": "0.1",
-            "lexicon_version": "v0.1",
+            "ast_version": "0.2",
+            "lang_version": "0.2",
+            "lexicon_version": "v1.0",
             "sentences": sents,
             "discourse_relations": [],
             "assumptions": [],

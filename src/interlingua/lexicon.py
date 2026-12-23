@@ -86,12 +86,12 @@ PARTICLE_CATEGORIES = (
 )
 PARTICLE_CATEGORY_SET = frozenset(PARTICLE_CATEGORIES)
 
-# Spec v0.1 §3.3 closed grammatical roots.
+# Spec v0.2 §3.3 closed grammatical roots.
 GRAMMATICAL_ROOT_FORMS = frozenset(
     {"mira", "selu", "tavi", "zalu", "ziru", "kave", "vesa"}
 )
 
-# Spec v0.1 §4.1–§4.5 closed particle values per category. ``role`` includes the
+# Spec v0.2 §4.1–§4.5 closed particle values per category. ``role`` includes the
 # abstract displaced-subject/displaced-object values ``subject`` and ``object``
 # plus the semantic roles that have a dedicated role particle in §4.2.
 PARTICLE_VALUES_BY_CATEGORY: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -134,6 +134,13 @@ _MARKABLE_ROLE_VALUES = PARTICLE_VALUES_BY_CATEGORY["role"] - {"subject", "objec
 
 _VERSION_RE = re.compile(r"^v[0-9]+\.[0-9]+$")
 _NAMESPACE_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+_NUMERIC_VALUE_RE = re.compile(r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?$")
+_UNIT_RE = re.compile(r"^[A-Za-z%][A-Za-z0-9%._/-]*$")
+_TIME_KINDS = frozenset({"absolute", "relative", "duration", "unspec"})
+
+SAMPLE_LEXICON_VERSION = "v0.1"
+CORE_LEXICON_VERSION = "v1.0"
+DEFAULT_LEXICON_VERSION = CORE_LEXICON_VERSION
 
 
 @dataclass(frozen=True)
@@ -180,6 +187,12 @@ class RootEntry:
     gloss: str
     examples: tuple[str, ...] = ()
     predicate_frame: PredicateFrame | None = None
+    # Optional class-N metadata (spec v0.2 §3.2/§4.8): cardinal numeric value,
+    # normalized measurement unit, and time-word kind/value.
+    numeric_value: str | None = None
+    unit: str | None = None
+    time_kind: str | None = None
+    time_value: str | None = None
 
     @property
     def is_grammatical(self) -> bool:
@@ -188,6 +201,22 @@ class RootEntry:
     @property
     def is_content(self) -> bool:
         return self.kind == "content"
+
+    @property
+    def is_number_root(self) -> bool:
+        return self.numeric_value is not None
+
+    @property
+    def is_unit_root(self) -> bool:
+        return self.unit is not None
+
+    @property
+    def is_time_root(self) -> bool:
+        return self.time_value is not None or self.time_kind in {
+            "absolute",
+            "relative",
+            "duration",
+        }
 
 
 def _require_nonempty_str(value: Any, context: str) -> str:
@@ -556,6 +585,84 @@ def _validate_root_rules(
         )
 
 
+def _normalize_n_metadata(
+    *,
+    root: RootEntry,
+    context: str,
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """Validate class-N number/unit/time metadata (spec v0.2 §4.8)."""
+
+    numeric_value = root.numeric_value
+    unit = root.unit
+    time_kind = root.time_kind
+    time_value = root.time_value
+    has_metadata = any(
+        value is not None
+        for value in (numeric_value, unit, time_kind, time_value)
+    )
+    if not has_metadata:
+        return None, None, None, None
+    if root.lexical_class != "N" or root.kind != "content":
+        raise LexiconError(
+            f"{context} number/unit/time metadata is permitted only on "
+            "content class-N roots"
+        )
+
+    if numeric_value is not None:
+        if not isinstance(numeric_value, str) or not _NUMERIC_VALUE_RE.fullmatch(
+            numeric_value
+        ):
+            raise LexiconError(
+                f"{context}.numeric_value must be a canonical signed decimal string"
+            )
+        if unit is not None or time_kind is not None or time_value is not None:
+            raise LexiconError(
+                f"{context} numeric_value cannot be combined with unit/time metadata"
+            )
+        return numeric_value, None, None, None
+
+    if unit is not None:
+        if not isinstance(unit, str) or not _UNIT_RE.fullmatch(unit):
+            raise LexiconError(
+                f"{context}.unit must be a non-empty normalized unit symbol"
+            )
+        if time_value is not None:
+            raise LexiconError(
+                f"{context} unit cannot be combined with time_value"
+            )
+        if time_kind is not None:
+            if not isinstance(time_kind, str) or time_kind != "duration":
+                raise LexiconError(
+                    f"{context}.time_kind with a unit must be 'duration'"
+                )
+        return None, unit, time_kind, None
+
+    if time_kind is not None:
+        if not isinstance(time_kind, str) or time_kind not in _TIME_KINDS:
+            raise LexiconError(f"{context}.time_kind has invalid value {time_kind!r}")
+        if time_kind == "duration":
+            raise LexiconError(
+                f"{context} duration time root must define a normalized unit"
+            )
+        if time_kind == "unspec":
+            if time_value is not None:
+                raise LexiconError(
+                    f"{context} unspec time_kind cannot be combined with time_value"
+                )
+            return None, None, "unspec", None
+        if not isinstance(time_value, str) or not time_value:
+            raise LexiconError(
+                f"{context} {time_kind} time root must define a non-empty time_value"
+            )
+        return None, None, time_kind, time_value
+
+    if time_value is not None:
+        raise LexiconError(
+            f"{context}.time_value requires time_kind absolute or relative"
+        )
+    return None, None, None, None
+
+
 def _normalize_root_entry(
     root: RootEntry, *, suffix_forms: frozenset[str], context: str
 ) -> RootEntry:
@@ -606,6 +713,19 @@ def _normalize_root_entry(
         if root.predicate_frame is not None
         else None
     )
+    numeric_value, unit, time_kind, time_value = _normalize_n_metadata(
+        root=RootEntry(
+            form=form,
+            lexical_class=lexical_class,
+            kind=kind,
+            gloss=gloss,
+            numeric_value=root.numeric_value,
+            unit=root.unit,
+            time_kind=root.time_kind,
+            time_value=root.time_value,
+        ),
+        context=context,
+    )
     return RootEntry(
         form=form,
         lexical_class=lexical_class,
@@ -613,6 +733,10 @@ def _normalize_root_entry(
         gloss=gloss,
         examples=tuple(examples),
         predicate_frame=predicate_frame,
+        numeric_value=numeric_value,
+        unit=unit,
+        time_kind=time_kind,
+        time_value=time_value,
     )
 
 
@@ -626,7 +750,14 @@ def _parse_root_record(
     _require_exact_keys(
         record,
         required=("form", "lexical_class", "kind", "gloss"),
-        optional=("examples", "predicate_frame"),
+        optional=(
+            "examples",
+            "predicate_frame",
+            "numeric_value",
+            "unit",
+            "time_kind",
+            "time_value",
+        ),
         context=context,
     )
     raw_examples = record.get("examples", [])
@@ -646,6 +777,10 @@ def _parse_root_record(
             gloss=record["gloss"],
             examples=tuple(raw_examples),
             predicate_frame=predicate_frame,
+            numeric_value=record.get("numeric_value"),
+            unit=record.get("unit"),
+            time_kind=record.get("time_kind"),
+            time_value=record.get("time_value"),
         ),
         suffix_forms=suffix_forms,
         context=context,
@@ -693,7 +828,7 @@ class Lexicon:
         affix_list = tuple(normalized_affixes)
         suffix_forms = frozenset(affix_by_form)
 
-        # Validate the complete closed affix inventory for spec v0.1 slots.
+        # Validate the complete closed affix inventory for spec v0.2 slots.
         word_class_by_class: dict[str, AffixEntry] = {}
         number_by_value: dict[str, AffixEntry] = {}
         tense_by_value: dict[str, AffixEntry] = {}
@@ -962,8 +1097,38 @@ class Lexicon:
         )
 
     @classmethod
+    def load_version(cls, version: str) -> "Lexicon":
+        """Load a checked-in lexicon version such as ``v0.1`` or ``v1.0``."""
+
+        if not isinstance(version, str) or not _VERSION_RE.fullmatch(version):
+            raise LexiconError(
+                f"lexicon_version {version!r} must look like 'v<major>.<minor>'"
+            )
+        directory = lexicon_directory(version)
+        if not directory.is_dir():
+            raise LexiconError(f"unknown lexicon version {version!r}")
+        return cls.load(directory)
+
+    @classmethod
+    def available_versions(cls) -> tuple[str, ...]:
+        """Return checked-in lexicon directories in version order."""
+
+        root = _lexicon_data_root()
+        if not root.is_dir():
+            return ()
+        versions = sorted(
+            (
+                entry.name
+                for entry in root.iterdir()
+                if entry.is_dir() and _VERSION_RE.fullmatch(entry.name)
+            ),
+            key=_version_sort_key,
+        )
+        return tuple(versions)
+
+    @classmethod
     def load_default(cls) -> "Lexicon":
-        """Load the checked-in v0.1 sample lexicon."""
+        """Load the default checked-in v1.0 core lexicon."""
 
         return cls.load(DEFAULT_LEXICON_DIR)
 
@@ -1000,11 +1165,100 @@ def _read_json_object(path: str | Path) -> dict[str, Any]:
     return data
 
 
+def _version_sort_key(version: str) -> tuple[int, int]:
+    major, minor = version[1:].split(".", 1)
+    return int(major), int(minor)
+
+
+def _lexicon_data_root() -> Path:
+    packaged = PACKAGE_DATA_DIR / "lexicon"
+    if packaged.is_dir():
+        return packaged
+    return REPO_ROOT / "data" / "lexicon"
+
+
+def lexicon_directory(version: str) -> Path:
+    """Return the filesystem directory for *version*.
+
+    Runtime modules prefer packaged data inside ``interlingua/data/`` and fall
+    back to the repository checkout layout.
+    """
+
+    if not isinstance(version, str) or not _VERSION_RE.fullmatch(version):
+        raise LexiconError(
+            f"lexicon_version {version!r} must look like 'v<major>.<minor>'"
+        )
+    return _lexicon_data_root() / version
+
+
+def load_lexicon_registry(path: str | Path | None = None) -> dict[str, Any]:
+    """Load the versioned lexicon namespace registry."""
+
+    resolved = Path(path) if path is not None else LEXICON_REGISTRY_PATH
+    document = _read_json_object(resolved)
+    _require_exact_keys(
+        document,
+        required=("registry_version", "namespaces", "reserved_namespaces", "rules"),
+        context=str(resolved),
+    )
+    namespaces = document["namespaces"]
+    if not isinstance(namespaces, list) or not namespaces:
+        raise LexiconError(f"{resolved}: 'namespaces' must be a non-empty array")
+    reserved = document["reserved_namespaces"]
+    if not isinstance(reserved, list) or not all(
+        isinstance(item, str) and _NAMESPACE_RE.fullmatch(item) for item in reserved
+    ):
+        raise LexiconError(
+            f"{resolved}: 'reserved_namespaces' must be an array of namespace slugs"
+        )
+    rules = document["rules"]
+    if not isinstance(rules, list) or not rules or not all(
+        isinstance(item, str) and item for item in rules
+    ):
+        raise LexiconError(f"{resolved}: 'rules' must be a non-empty string array")
+    seen_namespaces: set[str] = set()
+    seen_versions: set[str] = set()
+    for index, entry in enumerate(namespaces):
+        context = f"{resolved}: namespaces[{index}]"
+        if not isinstance(entry, Mapping):
+            raise LexiconError(f"{context} must be an object")
+        namespace = entry.get("namespace")
+        if not isinstance(namespace, str) or not _NAMESPACE_RE.fullmatch(namespace):
+            raise LexiconError(f"{context}.namespace is not a valid namespace slug")
+        if namespace in seen_namespaces:
+            raise LexiconError(f"{context} duplicates namespace {namespace!r}")
+        seen_namespaces.add(namespace)
+        tier = entry.get("tier")
+        if not isinstance(tier, str) or not tier:
+            raise LexiconError(f"{context}.tier must be a non-empty string")
+        status = entry.get("status")
+        if status not in {"active", "frozen", "reserved"}:
+            raise LexiconError(f"{context}.status must be active, frozen, or reserved")
+        versions = entry.get("lexicon_versions")
+        if not isinstance(versions, list) or not all(
+            isinstance(item, str) and _VERSION_RE.fullmatch(item) for item in versions
+        ):
+            raise LexiconError(
+                f"{context}.lexicon_versions must be an array of v<major>.<minor> strings"
+            )
+        for version in versions:
+            if version in seen_versions:
+                raise LexiconError(
+                    f"{context} maps lexicon version {version!r} more than once"
+                )
+            seen_versions.add(version)
+        root_file = entry.get("roots_file")
+        if not isinstance(root_file, str) or not root_file:
+            raise LexiconError(f"{context}.roots_file must be a non-empty string")
+        digest = entry.get("roots_sha256")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise LexiconError(f"{context}.roots_sha256 must be a SHA-256 hex digest")
+    return document
+
+
 PACKAGE_DATA_DIR = Path(__file__).resolve().parent / "data"
-_PACKAGED_LEXICON_DIR = PACKAGE_DATA_DIR / "lexicon" / "v0.1"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_LEXICON_DIR = (
-    _PACKAGED_LEXICON_DIR
-    if _PACKAGED_LEXICON_DIR.is_dir()
-    else REPO_ROOT / "data" / "lexicon" / "v0.1"
-)
+LEXICON_REGISTRY_PATH = _lexicon_data_root() / "registry.json"
+SAMPLE_LEXICON_DIR = lexicon_directory(SAMPLE_LEXICON_VERSION)
+CORE_LEXICON_DIR = lexicon_directory(CORE_LEXICON_VERSION)
+DEFAULT_LEXICON_DIR = lexicon_directory(DEFAULT_LEXICON_VERSION)

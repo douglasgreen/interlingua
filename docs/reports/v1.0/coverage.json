@@ -1,0 +1,159 @@
+{
+  "sample_file": "data/corpora/evaluation/v1.0/heldout-sample-en.txt",
+  "checked_content_concepts": 30,
+  "matched": [
+    {
+      "concept": "bread",
+      "root": "wolishi",
+      "form": "wolishiso"
+    },
+    {
+      "concept": "bridge",
+      "root": "pebo",
+      "form": "peboso"
+    },
+    {
+      "concept": "bring",
+      "root": "mata",
+      "form": "matato"
+    },
+    {
+      "concept": "build",
+      "root": "situ",
+      "form": "situto"
+    },
+    {
+      "concept": "cold",
+      "root": "zoza",
+      "form": "zozalo"
+    },
+    {
+      "concept": "farmer",
+      "root": "barele",
+      "form": "bareleso"
+    },
+    {
+      "concept": "fish",
+      "root": "buchu",
+      "form": "buchuso"
+    },
+    {
+      "concept": "fruit",
+      "root": "kezi",
+      "form": "keziso"
+    },
+    {
+      "concept": "grain",
+      "root": "tashi",
+      "form": "tashiso"
+    },
+    {
+      "concept": "happy",
+      "root": "howu",
+      "form": "howulo"
+    },
+    {
+      "concept": "kind",
+      "root": "tsoti",
+      "form": "tsotilo"
+    },
+    {
+      "concept": "law",
+      "root": "sashe",
+      "form": "sasheso"
+    },
+    {
+      "concept": "leader",
+      "root": "kepiche",
+      "form": "kepicheso"
+    },
+    {
+      "concept": "market",
+      "root": "hozha",
+      "form": "hozhaso"
+    },
+    {
+      "concept": "milk",
+      "root": "zilu",
+      "form": "ziluso"
+    },
+    {
+      "concept": "new",
+      "root": "zhovi",
+      "form": "zhovilo"
+    },
+    {
+      "concept": "peace",
+      "root": "suwo",
+      "form": "suwoso"
+    },
+    {
+      "concept": "person",
+      "root": "gota",
+      "form": "gotaso"
+    },
+    {
+      "concept": "river",
+      "root": "zhubu",
+      "form": "zhubuso"
+    },
+    {
+      "concept": "sell",
+      "root": "gone",
+      "form": "goneto"
+    },
+    {
+      "concept": "speak",
+      "root": "peri",
+      "form": "perito"
+    },
+    {
+      "concept": "today",
+      "root": "mesa",
+      "form": "mesako"
+    },
+    {
+      "concept": "tomorrow",
+      "root": "gibe",
+      "form": "gibeko"
+    },
+    {
+      "concept": "village",
+      "root": "pati",
+      "form": "patiso"
+    },
+    {
+      "concept": "water",
+      "root": "molu",
+      "form": "moluso"
+    },
+    {
+      "concept": "weather",
+      "root": "rosa",
+      "form": "rosaso"
+    },
+    {
+      "concept": "wet",
+      "root": "juli",
+      "form": "julilo"
+    },
+    {
+      "concept": "woman",
+      "root": "note",
+      "form": "noteso"
+    },
+    {
+      "concept": "worker",
+      "root": "dishavi",
+      "form": "dishaviso"
+    },
+    {
+      "concept": "yesterday",
+      "root": "tezhu",
+      "form": "tezhuko"
+    }
+  ],
+  "unmatched": [],
+  "coverage_rate": 1.0,
+  "note": "Seed held-out evaluation sample; all content concepts are covered by core roots or productive derivations."
+}

@@ -23,7 +23,7 @@ Interlingua (working name) is a designed language and tooling project. A documen
 
 ## Status
 
-Phases 0–3 complete (2026-12-23). The resolved design decisions are in [docs/plan.md](docs/plan.md); the internal specification v0.1 (interim, not stable for public release) is in [docs/spec/v0.1/spec.md](docs/spec/v0.1/spec.md) with AST schema v0, and the evaluated replacement-name shortlist is in [docs/naming.md](docs/naming.md). Phase 1 adds the reference phonology/orthography validator, structural name and foreign-literal parsing with Unicode preservation and transliteration mapping, versioned lexicon schemas and sample data under `data/lexicon/`, and the deterministic morphology engine under `src/interlingua/`. Phase 2 adds the Lark LALR(1) reference grammar in `grammar/interlingua.lark`, the deterministic parser and canonical AST compiler in `src/interlingua/parser.py`, AST schema validation in `src/interlingua/ast.py`, and positive/negative conformance tests including reordering normalization under `tests/`. Phase 3 adds the bounded logic checker in `src/interlingua/logic.py`, opt-in SMT-LIB 2 and Prolog export adapters in `src/interlingua/solvers.py`, and semantic/conformance tests under `tests/`, with checker and solver-export details in [docs/logic.md](docs/logic.md). There is no stable public language specification, released lexicon, or translation pipeline yet.
+Phases 0–4 complete (2026-12-23). The resolved design decisions are in [docs/plan.md](docs/plan.md); the internal specification v0.2 (interim, not stable for public release) is in [docs/spec/v0.2/spec.md](docs/spec/v0.2/spec.md) with AST schema v0.2, and the evaluated replacement-name shortlist is in [docs/naming.md](docs/naming.md). Phase 1 adds the reference phonology/orthography validator, structural name and foreign-literal parsing with Unicode preservation and transliteration mapping, versioned lexicon schemas and sample data under `data/lexicon/`, and the deterministic morphology engine under `src/interlingua/`. Phase 2 adds the Lark LALR(1) reference grammar in `grammar/interlingua.lark`, the deterministic parser and canonical AST compiler in `src/interlingua/parser.py`, AST schema validation in `src/interlingua/ast.py`, and positive/negative conformance tests including reordering normalization under `tests/`. Phase 3 adds the bounded logic checker in `src/interlingua/logic.py`, opt-in SMT-LIB 2 and Prolog export adapters in `src/interlingua/solvers.py`, and semantic/conformance tests under `tests/`, with checker and solver-export details in [docs/logic.md](docs/logic.md). Phase 4 adds the 700-concept v1.0 core lexicon in `data/lexicon/v1.0/` (707 roots including the closed grammatical set), the versioned namespace registry, class-N number/unit/time syntax and compilation, deterministic Zipf/edit-distance/tokenizer form-selection tooling and reports under `docs/reports/v1.0/`, and explicit out-of-scope documentation for embedded subclauses. There is no stable public language specification, released translation pipeline, or public package yet.
 
 **Working name:** "Interlingua" is a placeholder. It collides with the 1951 IALA Interlingua (ISO 639-1 `ia`) and creates unwanted model priors. The project will be renamed and checked for package and naming collisions before any public release.
 
@@ -49,7 +49,7 @@ python3 -m pip install -e '.[dev]'
 ```
 
 Note for contributors: canonical grammar and data files live once in `grammar/`,
-`data/lexicon/`, and `docs/spec/v0.1/ast.schema.json`. `setup.py` (a custom `build_py`
+`data/lexicon/`, and `docs/spec/v0.2/ast.schema.json`. `setup.py` (a custom `build_py`
 step) and `MANIFEST.in` copy/include them into distributions at build time, and the
 runtime modules prefer the packaged copy inside `interlingua/data/` while falling
 back to the repository checkout paths. Keep those build hooks and repo paths in sync
@@ -58,9 +58,9 @@ if moving data files.
 ## Quickstart
 
 ```python
-from interlingua import Parser, LogicChecker, check_text, export_smtlib, export_prolog
+from interlingua import Parser, LogicChecker, Lexicon, check_text, export_smtlib, export_prolog
 
-parser = Parser()                      # loads the sample v0.1 lexicon by default
+parser = Parser()                      # loads the 700-concept v1.0 core lexicon by default
 ast = parser.parse("zo Ana kasatope ju lubiso.")
 
 result = LogicChecker().check(ast)     # non-mutating; returns a CheckResult
@@ -72,6 +72,12 @@ assert parser.parse("bo ju lubiso zo Ana kasatope.") == ast
 
 # One-call parse + check helper:
 assert check_text("no zo Ana kasatope ju lubiso.").ok   # 'no' = explicit unspec modality
+
+# Class-N quantity/time phrases compile to quantity/time AST nodes:
+quantity_ast = parser.parse("zo Ana palatope waliko dimeteko.")  # one meter
+assert quantity_ast["sentences"][0]["event"]["roles"]["theme"]["node_type"] == "quantity"
+assert Lexicon.load_default().version == "v1.0"
+assert Lexicon.load_default().root("wali").numeric_value == "1"
 
 # Opt-in external solver exports (require checker pass by default):
 smtlib_script = export_smtlib(ast)     # SMT-LIB 2 (QF_UF)
@@ -95,7 +101,8 @@ installed):
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -t . -q
-ruff check src tests setup.py   # with the dev extra installed
+ruff check src tests setup.py tools   # with the dev extra installed
+python tools/build_core_lexicon.py    # validate core lexicon and regenerate reports
 ```
 
 CI (`.github/workflows/ci.yml`) runs the suite on Python 3.11–3.13 with and

@@ -1,0 +1,118 @@
+{
+  "lexicon_version": "v1.0",
+  "root_count": 707,
+  "content_root_count": 700,
+  "root_syllable_counts": {
+    "1": 9,
+    "2": 449,
+    "3": 249
+  },
+  "base_word_syllable_histogram": {
+    "2": 9,
+    "3": 442,
+    "4": 249
+  },
+  "base_word_min_syllables": 2,
+  "base_word_max_syllables": 4,
+  "base_word_mean_syllables": 3.3429,
+  "frequency_quartiles": [
+    {
+      "quartile": 1,
+      "rank_range": [
+        1,
+        175
+      ],
+      "root_syllable_counts": {
+        "1": 9,
+        "2": 166
+      },
+      "mean_root_syllables": 1.9486
+    },
+    {
+      "quartile": 2,
+      "rank_range": [
+        176,
+        350
+      ],
+      "root_syllable_counts": {
+        "2": 175
+      },
+      "mean_root_syllables": 2.0
+    },
+    {
+      "quartile": 3,
+      "rank_range": [
+        351,
+        525
+      ],
+      "root_syllable_counts": {
+        "2": 101,
+        "3": 74
+      },
+      "mean_root_syllables": 2.4229
+    },
+    {
+      "quartile": 4,
+      "rank_range": [
+        526,
+        700
+      ],
+      "root_syllable_counts": {
+        "3": 175
+      },
+      "mean_root_syllables": 3.0
+    }
+  ],
+  "longest_content_roots": [
+    {
+      "syllables": 3,
+      "gloss": "wound",
+      "form": "dorulu"
+    },
+    {
+      "syllables": 3,
+      "gloss": "worry",
+      "form": "kogayu"
+    },
+    {
+      "syllables": 3,
+      "gloss": "worker",
+      "form": "dishavi"
+    },
+    {
+      "syllables": 3,
+      "gloss": "wolf",
+      "form": "vojoki"
+    },
+    {
+      "syllables": 3,
+      "gloss": "wise",
+      "form": "lotego"
+    },
+    {
+      "syllables": 3,
+      "gloss": "whisper",
+      "form": "dosowe"
+    },
+    {
+      "syllables": 3,
+      "gloss": "weave",
+      "form": "layalu"
+    },
+    {
+      "syllables": 3,
+      "gloss": "wear",
+      "form": "kosoba"
+    },
+    {
+      "syllables": 3,
+      "gloss": "wash",
+      "form": "junaku"
+    },
+    {
+      "syllables": 3,
+      "gloss": "warn",
+      "form": "taleno"
+    }
+  ]
+}

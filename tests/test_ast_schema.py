@@ -37,7 +37,7 @@ class ASTSchemaValidationTests(unittest.TestCase):
         self.assertTrue((DEFAULT_LEXICON_DIR / "particles.json").is_file())
         self.assertTrue((DEFAULT_LEXICON_DIR / "roots.json").is_file())
         # Default lexicon loads from the resolved directory.
-        self.assertEqual(Lexicon.load_default().version, "v0.1")
+        self.assertEqual(Lexicon.load_default().version, "v1.0")
 
     def test_trailing_newline_rejected_on_patterned_strings(self) -> None:
         for mutate in (

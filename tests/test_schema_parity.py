@@ -85,7 +85,7 @@ class JSONSchemaParityTests(unittest.TestCase):
 
         mutations: list[Callable[[dict[str, Any]], None]] = [
             lambda a: a.pop("ast_version"),
-            lambda a: a.__setitem__("ast_version", "0.2"),
+            lambda a: a.__setitem__("ast_version", "0.3"),
             lambda a: a.__setitem__("lang_version", 1),
             lambda a: a.__setitem__("lexicon_version", ""),
             lambda a: a.__setitem__("document_id", None),
@@ -293,6 +293,21 @@ class JSONSchemaParityTests(unittest.TestCase):
         base["sentences"][0]["id"] = "s1\n"
         # Our validator follows ECMA-262 non-multiline $ semantics strictly.
         self.assertFalse(_ours_accepts(base, self.ast_schema))
+
+    def test_core_lexicon_schema_parity(self) -> None:
+        for name in ("affixes", "particles", "roots"):
+            schema = self.lexicon_schemas[name]
+            doc = json.loads(
+                (DATA_DIR / "lexicon" / "v1.0" / f"{name}.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            with self.subTest(name=name):
+                self._assert_same(copy.deepcopy(doc), schema, label=f"v1.0 {name}")
+                self.assertTrue(
+                    self.Draft202012Validator(schema).is_valid(doc),
+                    f"shipped v1.0 {name}.json must pass the reference validator",
+                )
 
     def test_lexicon_schema_parity(self) -> None:
         for name, schema in self.lexicon_schemas.items():
