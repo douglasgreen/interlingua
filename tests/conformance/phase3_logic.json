@@ -11,7 +11,13 @@
     { "text": "su zo Ana kasatope ju lubiso." },
     { "text": "se zo Ana kasatope ju lubiso." },
     { "text": "zo Ana talatope taviso re{unresolved}." },
-    { "text": "zo Ana talatope taviso re{deictic}." },
+    { "text": "zo Ana talatope miraso re{deictic}." },
+    { "text": "zo Ana kasatope seluso re{deictic}." },
+    { "text": "no zo Ana kasatope ju lubiso." },
+    { "text": "ne no zo Ana kasatope ju lubiso." },
+    { "text": "vesaso kasatope ju lubiso. ne vesaso kasatope ju lubiso." },
+    { "text": "taviso re{unresolved} kasatope ju lubiso. ne taviso re{unresolved} kasatope ju lubiso." },
+    { "text": "zo Ana kasatope (vesaso za ju moluso)." },
     { "text": "zo Ana talatope zaluso." },
     { "text": "li mirasoni talatope ziruso." },
     { "text": "zo Ana re{person-1} kasatope ju lubiso. zo Ana talatope taviso." },
@@ -39,7 +45,11 @@
     { "text": "po zo Ana kasatope ju lubiso. mo ne zo Ana kasatope ju lubiso.", "code": "contradiction" },
     { "text": "zo Ana kasatope ja lubisona re{book-1}. zo Ana talatope ju lubisoni re{book-1}.", "code": "tag_conflict" },
     { "text": "zo Ana kasatope la{one} re{x}. zo Ana talatope la{two} re{x}.", "code": "tag_conflict" },
-    { "text": "zo Ana kasatope ja lubiso re{thing-1}. zo Ana talatope ju salaso re{thing-1}.", "code": "tag_conflict" }
+    { "text": "zo Ana kasatope ja lubiso re{thing-1}. zo Ana talatope ju salaso re{thing-1}.", "code": "tag_conflict" },
+    { "text": "zo Ana re{x} kasatope la{one} re{x}.", "code": "tag_conflict" },
+    { "text": "la{one} re{x} kasatope ju lubiso re{x}.", "code": "tag_conflict" },
+    { "text": "zo Ana kasatope ja lubiso re{b1}. ne zo Ana kasatope re{b1}.", "code": "contradiction" },
+    { "text": "zo Ana kasatope ja lubiso re{b1}. zo Ana talatope moluso. ne zo Ana kasatope taviso.", "code": "contradiction" }
   ],
   "invalid_with_metadata": [
     {

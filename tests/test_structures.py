@@ -278,5 +278,151 @@ class StructureConformanceTests(unittest.TestCase):
                 self.assertEqual(fields["original"], surface)
 
 
+class StructureRegressionTests(unittest.TestCase):
+    def test_footnote_definition_rejects_multiline_and_newline_slug(self) -> None:
+        with self.assertRaises(StructuralError):
+            parse_name_footnote_definition(
+                "[^n-a]: original=X\n[^n-b]: original=Y"
+            )
+        with self.assertRaises(StructuralError):
+            parse_name_footnote_definition("[^n-abc\n]: original=X")
+        # A single trailing line ending from readline() is tolerated.
+        slug, mapping = parse_name_footnote_definition(
+            "[^n-a]: original=X\n"
+        )
+        self.assertEqual((slug, mapping.original), ("a", "X"))
+        with self.assertRaises(StructuralError):
+            parse_name_footnote_definitions(123)
+
+    def test_script_tag_slug_fullmatch_rejects_trailing_newline(self) -> None:
+        with self.assertRaises(StructuralError):
+            NameMapping(original="X", script="Latn\n")
+        with self.assertRaises(StructuralError):
+            parse_ref_tag("re{abc\n}")
+
+    def test_unicode_line_breaks_and_surrogates_rejected_in_literals(self) -> None:
+        for ch in ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029", "\r", "\n"):
+            with self.subTest(ch=hex(ord(ch))):
+                with self.assertRaises(StructuralError):
+                    encode_literal_token(f"a{ch}b")
+                with self.assertRaises(StructuralError):
+                    parse_literal_token(f"la{{a{ch}b}}")
+        with self.assertRaises(StructuralError):
+            encode_literal_token("surrogate \ud800")
+        with self.assertRaises(StructuralError):
+            parse_literal_token("la{\ud800}")
+        with self.assertRaises(StructuralError):
+            NameMapping(original="bad\ud800")
+
+    def test_scanner_start_position_validation(self) -> None:
+        from interlingua.structures import (
+            parse_footnote_ref_at,
+            scan_literal_token,
+            scan_name_token,
+            scan_ref_tag,
+        )
+
+        for scanner, text in (
+            (scan_name_token, "Ana"),
+            (scan_literal_token, "la{x}"),
+            (scan_ref_tag, "re{a}"),
+        ):
+            for bad_start in (-1, -5, None, True, 0.5, 100):
+                with self.subTest(scanner=scanner.__name__, start=bad_start):
+                    with self.assertRaises(StructuralError):
+                        scanner(text, bad_start)
+        with self.assertRaises(StructuralError):
+            parse_footnote_ref_at("[^n-a]", -8)
+        with self.assertRaises(StructuralError):
+            parse_footnote_ref_at("[^n-a]", None)  # type: ignore[arg-type]
+
+    def test_name_mapping_rejects_bad_types_and_keys(self) -> None:
+        for kwargs in (
+            {"entity_type": []},
+            {"gender": {}},
+            {"entity_type": 1},
+            {"gender": True},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(StructuralError):
+                    NameMapping(original="X", **kwargs)  # type: ignore[arg-type]
+        with self.assertRaises(StructuralError):
+            NameMapping.from_fields({"original": "X", 1: "y"})  # type: ignore[dict-item]
+        with self.assertRaises(StructuralError):
+            NameMapping.from_fields({"original": "X", 1: "y", "zz": "z"})  # type: ignore[dict-item]
+
+    def test_resolve_name_merges_compatible_footnote_and_envelope(self) -> None:
+        resolved = resolve_name(
+            "Moskva",
+            footnote_slug="m",
+            footnote_definitions={"m": NameMapping(original="Москва")},
+            entity_table={
+                "Moskva": {
+                    "original": "Москва",
+                    "script": "Cyrl",
+                    "type": "place",
+                    "transliteration": "iso9",
+                }
+            },
+        )
+        fields = resolved.to_ast_fields()
+        self.assertEqual(resolved.source, "footnote")
+        self.assertEqual(fields["original"], "Москва")
+        self.assertEqual(fields["script"], "Cyrl")
+        self.assertEqual(fields["entity_type"], "place")
+        self.assertEqual(
+            fields["transliteration"], {"scheme": "iso9", "source": "envelope"}
+        )
+
+        # Transliteration from footnote keeps footnote origin.
+        resolved2 = resolve_name(
+            "New-York",
+            footnote_slug="ny",
+            footnote_definitions={
+                "ny": NameMapping(original="New York", transliteration="x-system")
+            },
+            entity_table={"New-York": {"original": "New York"}},
+        )
+        self.assertEqual(
+            resolved2.to_ast_fields()["transliteration"],
+            {"scheme": "x-system", "source": "footnote"},
+        )
+
+        # Concrete conflicts on non-original fields also raise.
+        with self.assertRaises(StructuralError):
+            resolve_name(
+                "Moskva",
+                footnote_slug="m",
+                footnote_definitions={
+                    "m": NameMapping(original="Москва", script="Latn")
+                },
+                entity_table={"Moskva": {"original": "Москва", "script": "Cyrl"}},
+            )
+
+    def test_resolve_name_argument_validation_and_unstripped_envelope(self) -> None:
+        for kwargs in (
+            {"entity_table": [1]},
+            {"footnote_definitions": 123},
+            {"entity_table": {123: {"original": "X"}}},
+            {"footnote_slug": ["m"], "footnote_definitions": {}},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(StructuralError):
+                    resolve_name("Ana", **kwargs)  # type: ignore[arg-type]
+
+        # NameMapping values in entity_table still validate keys.
+        with self.assertRaises(StructuralError):
+            resolve_name(
+                "Ana",
+                entity_table={"-bad": NameMapping(original="X")},  # type: ignore[dict-item]
+            )
+
+        # Structured envelope original spelling is not silently stripped.
+        resolved = resolve_name(
+            "Ana", entity_table={"Ana": {"original": "  Ana  "}}
+        )
+        self.assertEqual(resolved.original, "  Ana  ")
+
+
 if __name__ == "__main__":
     unittest.main()

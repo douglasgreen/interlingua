@@ -6,14 +6,15 @@ generation, and the mechanical suffix/particle boundary from spec v0.1 §3.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any
 
 from .errors import MorphologyError, PhonologyError
 from .lexicon import (
+    ASPECT_VALUE_SET,
     NUMBER_VALUE_SET,
     TENSE_VALUE_SET,
-    ASPECT_VALUE_SET,
     WORD_CLASS_SET,
     AffixEntry,
     Lexicon,
@@ -94,7 +95,12 @@ class MorphologyEngine:
     # Validation / analysis
     # ------------------------------------------------------------------
     def analyze(self, token: str) -> MorphAnalysis:
-        """Segment and validate a content word, returning its full analysis."""
+        """Segment and validate a content word, returning its full analysis.
+
+        Follows spec §3.1 order: case-fold, validate ``S{2,8}``, strip maximal
+        suffix sequence from the right, validate suffix slot order and class
+        inflection slots, then look up the root and type-check derivations.
+        """
 
         if not isinstance(token, str) or not token:
             raise MorphologyError("word must be a non-empty string")
@@ -104,7 +110,6 @@ class MorphologyEngine:
         except PhonologyError as exc:
             raise MorphologyError(str(exc)) from exc
 
-        # 3. Strip the maximal suffix sequence from the right.
         split_at = len(syllables)
         while split_at > 0 and syllables[split_at - 1] in self.lexicon.suffix_forms:
             split_at -= 1
@@ -125,17 +130,9 @@ class MorphologyEngine:
                 f"word {normalized!r} has no word-class suffix (standalone roots are illegal)"
             )
 
-        root_form = "".join(root_syllables)
-        root_entry = self.lexicon.roots.get(root_form)
-        if root_entry is None:
-            raise MorphologyError(
-                f"unknown root {root_form!r} in word {normalized!r}"
-            )
-
         suffix_entries = [self.lexicon.affix_by_form[s] for s in suffix_syllables]
 
-        # Parse derivation suffixes (0-2), then exactly one word-class suffix,
-        # then class-appropriate inflections.
+        # Suffix slot order (before lexicon root lookup, per §3.1 steps 4 and 5).
         cursor = 0
         derivation_entries: list[AffixEntry] = []
         while cursor < len(suffix_entries) and suffix_entries[cursor].category == "derivation":
@@ -151,31 +148,90 @@ class MorphologyEngine:
                 f"word {normalized!r} is missing a word-class suffix"
             )
         class_entry = suffix_entries[cursor]
-        if class_entry.category != "word_class":
+        if class_entry.category != "word_class" or not isinstance(class_entry.word_class, str):
             raise MorphologyError(
                 f"word {normalized!r} has illegal suffix order: expected a word-class "
                 f"suffix, found -{class_entry.form} ({class_entry.category})"
             )
         cursor += 1
         remaining = suffix_entries[cursor:]
+        actual_class = class_entry.word_class
 
-        # Type-check derivation chain starting from the lexical class.
+        misplaced = [
+            affix for affix in remaining if affix.category in {"word_class", "derivation"}
+        ]
+        if misplaced:
+            bad = misplaced[0]
+            raise MorphologyError(
+                f"word {normalized!r} has illegal suffix order: expected class inflection "
+                f"after -{class_entry.form}, found -{bad.form} ({bad.category})"
+            )
+
+        if actual_class == "E":
+            if len(remaining) > 1:
+                raise MorphologyError(
+                    f"word {normalized!r} has too many entity inflections"
+                )
+            if remaining and remaining[0].category != "number":
+                raise MorphologyError(
+                    f"word {normalized!r}: entity class accepts only a number suffix, "
+                    f"found -{remaining[0].form} ({remaining[0].category})"
+                )
+        elif actual_class == "P":
+            if len(remaining) > 2:
+                raise MorphologyError(
+                    f"word {normalized!r} has too many predicate inflections"
+                )
+            if len(remaining) == 1 and remaining[0].category not in {"tense", "aspect"}:
+                raise MorphologyError(
+                    f"word {normalized!r}: predicate class accepts tense/aspect suffixes, "
+                    f"found -{remaining[0].form} ({remaining[0].category})"
+                )
+            if len(remaining) == 2 and (
+                remaining[0].category != "tense" or remaining[1].category != "aspect"
+            ):
+                raise MorphologyError(
+                    f"word {normalized!r}: predicate inflections must be tense followed "
+                    "by aspect; illegal suffix order"
+                )
+        elif remaining:
+            raise MorphologyError(
+                f"word {normalized!r}: class {actual_class} takes no inflections; "
+                f"found -{remaining[0].form}"
+            )
+
+        inflections: list[Inflection] = []
+        for affix in remaining:
+            if not isinstance(affix.value, str):
+                raise MorphologyError(
+                    f"inflection suffix -{affix.form} in {normalized!r} has no value"
+                )
+            inflections.append(
+                Inflection(category=affix.category, value=affix.value, suffix=affix.form)
+            )
+
+        # Lexicon root lookup and derivation type-checking (§3.1 step 5).
+        root_form = "".join(root_syllables)
+        root_entry = self.lexicon.roots.get(root_form)
+        if root_entry is None:
+            raise MorphologyError(
+                f"unknown root {root_form!r} in word {normalized!r}"
+            )
+
         current_class = root_entry.lexical_class
         derivation_operations: list[str] = []
         derivation_forms: list[str] = []
         for affix in derivation_entries:
             output_class = affix.apply_derivation(current_class)
-            if output_class is None:
+            if output_class is None or not isinstance(affix.operation, str):
                 raise MorphologyError(
                     f"word {normalized!r}: derivation -{affix.form} "
                     f"({affix.operation}) cannot apply to class {current_class}"
                 )
             current_class = output_class
-            derivation_operations.append(affix.operation or "")
+            derivation_operations.append(affix.operation)
             derivation_forms.append(affix.form)
 
-        actual_class = class_entry.word_class
-        assert actual_class is not None
         if current_class != actual_class:
             raise MorphologyError(
                 f"word {normalized!r}: derivation chain yields class {current_class}, "
@@ -187,70 +243,6 @@ class MorphologyEngine:
                 raise MorphologyError(
                     f"word {normalized!r}: reserved grammatical root {root_entry.form!r} "
                     "takes only entity class -so with optional number"
-                )
-
-        inflections: list[Inflection] = []
-        if actual_class == "E":
-            if len(remaining) > 1:
-                raise MorphologyError(
-                    f"word {normalized!r} has too many entity inflections"
-                )
-            if remaining:
-                affix = remaining[0]
-                if affix.category != "number":
-                    raise MorphologyError(
-                        f"word {normalized!r}: entity class accepts only a number suffix, "
-                        f"found -{affix.form} ({affix.category})"
-                    )
-                assert affix.value is not None
-                inflections.append(
-                    Inflection(category="number", value=affix.value, suffix=affix.form)
-                )
-        elif actual_class == "P":
-            if len(remaining) > 2:
-                raise MorphologyError(
-                    f"word {normalized!r} has too many predicate inflections"
-                )
-            if len(remaining) == 1:
-                affix = remaining[0]
-                if affix.category not in {"tense", "aspect"}:
-                    raise MorphologyError(
-                        f"word {normalized!r}: predicate class accepts tense/aspect suffixes, "
-                        f"found -{affix.form} ({affix.category})"
-                    )
-                assert affix.value is not None
-                inflections.append(
-                    Inflection(category=affix.category, value=affix.value, suffix=affix.form)
-                )
-            elif len(remaining) == 2:
-                tense_affix, aspect_affix = remaining
-                if tense_affix.category != "tense" or aspect_affix.category != "aspect":
-                    raise MorphologyError(
-                        f"word {normalized!r}: predicate inflections must be tense followed "
-                        "by aspect; illegal suffix order"
-                    )
-                assert tense_affix.value is not None
-                assert aspect_affix.value is not None
-                inflections.append(
-                    Inflection(
-                        category="tense",
-                        value=tense_affix.value,
-                        suffix=tense_affix.form,
-                    )
-                )
-                inflections.append(
-                    Inflection(
-                        category="aspect",
-                        value=aspect_affix.value,
-                        suffix=aspect_affix.form,
-                    )
-                )
-        else:
-            if remaining:
-                first = remaining[0]
-                raise MorphologyError(
-                    f"word {normalized!r}: class {actual_class} takes no inflections; "
-                    f"found -{first.form}"
                 )
 
         return MorphAnalysis(
@@ -292,8 +284,9 @@ class MorphologyEngine:
 
         Passing ``None`` for number/tense/aspect leaves the category unmarked.
         Passing ``"unspec"`` emits the explicit ``unspec`` suffix (``-nu``,
-        ``-pu``, ``-mu``). Derived words pick their final class from the
-        derivation chain unless ``word_class`` is supplied as a consistency
+        ``-pu``, ``-mu``). ``derivations`` must be an ordered sequence (list or
+        tuple) of 0–2 operation names. Derived words pick their final class from
+        the derivation chain unless ``word_class`` is supplied as a consistency
         check.
         """
 
@@ -304,9 +297,11 @@ class MorphologyEngine:
         if root_entry is None:
             raise MorphologyError(f"unknown root {root_form!r}")
 
-        if isinstance(derivations, str):
+        if isinstance(derivations, (str, bytes, bytearray)) or not isinstance(
+            derivations, Sequence
+        ):
             raise MorphologyError(
-                "derivations must be a sequence of operation names, not a string"
+                "derivations must be an ordered sequence of operation names (list or tuple)"
             )
         derivation_names = tuple(derivations)
         if len(derivation_names) > 2:
@@ -341,7 +336,7 @@ class MorphologyEngine:
         if word_class is None:
             final_class = current_class
         else:
-            if word_class not in WORD_CLASS_SET:
+            if not isinstance(word_class, str) or word_class not in WORD_CLASS_SET:
                 raise MorphologyError(f"unknown word class {word_class!r}")
             if word_class != current_class:
                 raise MorphologyError(
@@ -355,16 +350,16 @@ class MorphologyEngine:
                 raise MorphologyError(
                     "number suffix is licensed only on entity class (E)"
                 )
-            if number not in NUMBER_VALUE_SET:
+            if not isinstance(number, str) or number not in NUMBER_VALUE_SET:
                 raise MorphologyError(f"invalid number value {number!r}")
         if tense is not None or aspect is not None:
             if final_class != "P":
                 raise MorphologyError(
                     "tense/aspect suffixes are licensed only on predicate class (P)"
                 )
-            if tense is not None and tense not in TENSE_VALUE_SET:
+            if tense is not None and (not isinstance(tense, str) or tense not in TENSE_VALUE_SET):
                 raise MorphologyError(f"invalid tense value {tense!r}")
-            if aspect is not None and aspect not in ASPECT_VALUE_SET:
+            if aspect is not None and (not isinstance(aspect, str) or aspect not in ASPECT_VALUE_SET):
                 raise MorphologyError(f"invalid aspect value {aspect!r}")
 
         class_affix = self.lexicon.word_class_by_class[final_class]

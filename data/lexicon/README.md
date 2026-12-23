@@ -19,14 +19,27 @@ specification v0.1 uses the sample registry in `v0.1/`:
 Machine-readable JSON Schemas (draft 2020-12) are in `schema/`:
 
 - `schema/affixes.schema.json`
-- `schema/particles.schema.json`
+- `schema/particles.schema.json` (per-category `value` enums matching spec §4.1–§4.5)
 - `schema/roots.schema.json`
+
+They can be checked with any draft 2020-12 validator or with the bundled stdlib-only
+validator: `interlingua.validate_json_schema(data, schema)`.
 
 The loader (`interlingua.lexicon.Lexicon`) enforces the schema invariants plus
 phonological and cross-file constraints: one-syllable suffixes and particles,
-unique forms, particle/suffix disjointness, disjoint complete suffix slots,
-root shape limits (1–3 syllables and a final syllable that is not a bound
-suffix), and valid predicate frames.
+unique forms, particle/suffix disjointness, complete and disjoint suffix slots
+and particle `(category, value)` slots with spec v0.1 values, root shape limits
+(1–3 syllables and a final syllable that is not a bound suffix), valid predicate
+frames, and the closed reserved-root rule: exactly the seven roots `mira`,
+`selu`, `tavi`, `zalu`, `ziru`, `kave`, `vesa` have `kind: "grammatical"`, and
+those seven roots must have `kind: "grammatical"`, `lexical_class: "E"`, and no
+`predicate_frame`, and canonical `predicate_frame.role_rank` order
+(`[subject_role, object_role]` followed by the frame's remaining roles in
+`ROLE_NAMES` order `agent, patient, theme, recipient, experiencer, instrument,
+location, time, cause, purpose, comitative, source, goal, manner`, omitting the
+two core roles). The same checks apply whether a `Lexicon` is built from JSON
+records/files or constructed directly from `RootEntry`/`AffixEntry`/`ParticleEntry`
+objects.
 
 ## Versioning and namespaces
 

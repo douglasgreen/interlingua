@@ -86,6 +86,48 @@ PARTICLE_CATEGORIES = (
 )
 PARTICLE_CATEGORY_SET = frozenset(PARTICLE_CATEGORIES)
 
+# Spec v0.1 §3.3 closed grammatical roots.
+GRAMMATICAL_ROOT_FORMS = frozenset(
+    {"mira", "selu", "tavi", "zalu", "ziru", "kave", "vesa"}
+)
+
+# Spec v0.1 §4.1–§4.5 closed particle values per category. ``role`` includes the
+# abstract displaced-subject/displaced-object values ``subject`` and ``object``
+# plus the semantic roles that have a dedicated role particle in §4.2.
+PARTICLE_VALUES_BY_CATEGORY: Mapping[str, frozenset[str]] = MappingProxyType(
+    {
+        "clause_type": frozenset({"polar_question", "content_question", "command"}),
+        "negation": frozenset({"negative"}),
+        "modality": frozenset({"possible", "necessary", "unspec"}),
+        "evidentiality": frozenset({"witnessed", "hearsay", "inferred", "unspec"}),
+        "politeness": frozenset({"informal", "formal", "honorific", "unspec"}),
+        "role": frozenset(
+            {
+                "subject",
+                "object",
+                "recipient",
+                "experiencer",
+                "instrument",
+                "location",
+                "time",
+                "cause",
+                "purpose",
+                "comitative",
+                "source",
+                "goal",
+                "manner",
+            }
+        ),
+        "topic_focus": frozenset({"topic", "focus"}),
+        "quantifier": frozenset({"existential", "universal", "unspec"}),
+        "definiteness": frozenset({"definite", "indefinite", "unspec"}),
+        "countability": frozenset({"count", "mass", "unspec"}),
+        "clusivity": frozenset({"inclusive", "exclusive", "unspec"}),
+        "connective": frozenset({"conjunction", "disjunction"}),
+        "name_marker": frozenset({"name"}),
+    }
+)
+
 _VERSION_RE = re.compile(r"^v[0-9]+\.[0-9]+$")
 _NAMESPACE_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 
@@ -159,6 +201,8 @@ def _require_exact_keys(
 ) -> Mapping[str, Any]:
     if not isinstance(record, Mapping):
         raise LexiconError(f"{context} must be a JSON object")
+    if any(not isinstance(key, str) for key in record):
+        raise LexiconError(f"{context} keys must be strings")
     required_set = set(required)
     optional_set = set(optional)
     keys = set(record)
@@ -175,83 +219,72 @@ def _require_exact_keys(
     return record
 
 
-def _parse_affix_record(record: Any, index: int) -> AffixEntry:
-    context = f"affix record #{index}"
-    if not isinstance(record, Mapping):
-        raise LexiconError(f"{context} must be a JSON object")
-    category = record.get("category")
-    base_required = ("form", "category", "meaning")
+def _normalize_affix_entry(affix: AffixEntry, context: str) -> AffixEntry:
+    """Validate an :class:`AffixEntry` and return a normalized copy."""
+
+    if not isinstance(affix, AffixEntry):
+        raise LexiconError(f"{context} must be an AffixEntry")
+    form = _require_nonempty_str(affix.form, f"{context}.form")
+    meaning = _require_nonempty_str(affix.meaning, f"{context}.meaning")
+    try:
+        validate_syllable(form)
+    except Exception as exc:  # PhonologyError carries the useful details
+        raise LexiconError(
+            f"{context}.form {form!r} is not a valid bound suffix syllable: {exc}"
+        ) from exc
+
+    category = _require_nonempty_str(affix.category, f"{context}.category")
     if category == "word_class":
-        _require_exact_keys(
-            record,
-            required=base_required + ("word_class",),
-            context=context,
-        )
-        form = _require_nonempty_str(record["form"], f"{context}.form")
-        meaning = _require_nonempty_str(record["meaning"], f"{context}.meaning")
-        word_class = record["word_class"]
+        word_class = _require_nonempty_str(affix.word_class, f"{context}.word_class")
         if word_class not in WORD_CLASS_SET:
             raise LexiconError(
                 f"{context} has invalid word_class {word_class!r}; "
                 f"expected one of {', '.join(WORD_CLASSES)}"
             )
-        entry = AffixEntry(
-            form=form,
-            category="word_class",
-            meaning=meaning,
-            word_class=word_class,
+        if affix.value is not None or affix.operation is not None or affix.rules:
+            raise LexiconError(f"{context} word_class affix has extraneous fields")
+        return AffixEntry(
+            form=form, category="word_class", meaning=meaning, word_class=word_class
         )
-    elif category in {"number", "tense", "aspect"}:
-        _require_exact_keys(
-            record,
-            required=base_required + ("value",),
-            context=context,
-        )
-        form = _require_nonempty_str(record["form"], f"{context}.form")
-        meaning = _require_nonempty_str(record["meaning"], f"{context}.meaning")
-        value = _require_nonempty_str(record["value"], f"{context}.value")
+
+    if category in {"number", "tense", "aspect"}:
+        value = _require_nonempty_str(affix.value, f"{context}.value")
         allowed = {
             "number": NUMBER_VALUE_SET,
             "tense": TENSE_VALUE_SET,
             "aspect": ASPECT_VALUE_SET,
         }[category]
         if value not in allowed:
-            raise LexiconError(
-                f"{context} has invalid {category} value {value!r}"
-            )
-        entry = AffixEntry(
-            form=form,
-            category=category,
-            meaning=meaning,
-            value=value,
+            raise LexiconError(f"{context} has invalid {category} value {value!r}")
+        if affix.word_class is not None or affix.operation is not None or affix.rules:
+            raise LexiconError(f"{context} {category} affix has extraneous fields")
+        return AffixEntry(
+            form=form, category=category, meaning=meaning, value=value
         )
-    elif category == "derivation":
-        _require_exact_keys(
-            record,
-            required=base_required + ("operation", "rules"),
-            context=context,
-        )
-        form = _require_nonempty_str(record["form"], f"{context}.form")
-        meaning = _require_nonempty_str(record["meaning"], f"{context}.meaning")
-        operation = record["operation"]
+
+    if category == "derivation":
+        operation = _require_nonempty_str(affix.operation, f"{context}.operation")
         if operation not in DERIVATION_OPERATION_SET:
             raise LexiconError(
                 f"{context} has invalid derivation operation {operation!r}"
             )
-        raw_rules = record["rules"]
-        if not isinstance(raw_rules, list) or not raw_rules:
+        raw_rules = affix.rules
+        if isinstance(raw_rules, (str, bytes)) or not isinstance(
+            raw_rules, (list, tuple)
+        ):
+            raise LexiconError(f"{context}.rules must be a non-empty sequence")
+        if not raw_rules:
             raise LexiconError(f"{context}.rules must be a non-empty array")
         rules: list[tuple[str, str]] = []
         seen_sources: set[str] = set()
         for rule_index, raw_rule in enumerate(raw_rules):
             rule_context = f"{context}.rules[{rule_index}]"
-            _require_exact_keys(
-                raw_rule,
-                required=("from", "to"),
-                context=rule_context,
-            )
-            source = raw_rule["from"]
-            target = raw_rule["to"]
+            if not isinstance(raw_rule, (list, tuple)) or len(raw_rule) != 2:
+                raise LexiconError(
+                    f"{rule_context} must be a (from, to) pair"
+                )
+            source = _require_nonempty_str(raw_rule[0], f"{rule_context}.from")
+            target = _require_nonempty_str(raw_rule[1], f"{rule_context}.to")
             if source not in WORD_CLASS_SET:
                 raise LexiconError(
                     f"{rule_context}.from has invalid class {source!r}"
@@ -266,37 +299,80 @@ def _parse_affix_record(record: Any, index: int) -> AffixEntry:
                 )
             seen_sources.add(source)
             rules.append((source, target))
-        entry = AffixEntry(
+        if affix.word_class is not None or affix.value is not None:
+            raise LexiconError(f"{context} derivation affix has extraneous fields")
+        return AffixEntry(
             form=form,
             category="derivation",
             meaning=meaning,
             operation=operation,
             rules=tuple(rules),
         )
+
+    raise LexiconError(f"{context} has unknown category {category!r}")
+
+
+def _parse_affix_record(record: Any, index: int) -> AffixEntry:
+    context = f"affix record #{index}"
+    if not isinstance(record, Mapping):
+        raise LexiconError(f"{context} must be a JSON object")
+    category = _require_nonempty_str(record.get("category"), f"{context}.category")
+    rules: list[tuple[Any, Any]] = []
+    if category == "word_class":
+        _require_exact_keys(
+            record, required=("form", "category", "meaning", "word_class"), context=context
+        )
+    elif category in {"number", "tense", "aspect"}:
+        _require_exact_keys(
+            record, required=("form", "category", "value", "meaning"), context=context
+        )
+    elif category == "derivation":
+        _require_exact_keys(
+            record,
+            required=("form", "category", "meaning", "operation", "rules"),
+            context=context,
+        )
+        raw_rules = record["rules"]
+        if not isinstance(raw_rules, list):
+            raise LexiconError(f"{context}.rules must be an array")
+        for rule_index, raw_rule in enumerate(raw_rules):
+            rule_context = f"{context}.rules[{rule_index}]"
+            _require_exact_keys(
+                raw_rule, required=("from", "to"), context=rule_context
+            )
+            rules.append((raw_rule["from"], raw_rule["to"]))
     else:
         raise LexiconError(f"{context} has unknown category {category!r}")
-    try:
-        validate_syllable(entry.form)
-    except Exception as exc:  # PhonologyError carries the useful details
-        raise LexiconError(
-            f"{context}.form {entry.form!r} is not a valid bound suffix syllable: {exc}"
-        ) from exc
-    return entry
 
-
-def _parse_particle_record(record: Any, index: int) -> ParticleEntry:
-    context = f"particle record #{index}"
-    _require_exact_keys(
-        record,
-        required=("form", "category", "value", "meaning"),
-        context=context,
+    return _normalize_affix_entry(
+        AffixEntry(
+            form=record.get("form"),
+            category=category,
+            meaning=record.get("meaning"),
+            word_class=record.get("word_class"),
+            value=record.get("value"),
+            operation=record.get("operation"),
+            rules=tuple(rules),
+        ),
+        context,
     )
-    form = _require_nonempty_str(record["form"], f"{context}.form")
-    category = _require_nonempty_str(record["category"], f"{context}.category")
-    value = _require_nonempty_str(record["value"], f"{context}.value")
-    meaning = _require_nonempty_str(record["meaning"], f"{context}.meaning")
+
+
+def _normalize_particle_entry(
+    particle: ParticleEntry, context: str
+) -> ParticleEntry:
+    if not isinstance(particle, ParticleEntry):
+        raise LexiconError(f"{context} must be a ParticleEntry")
+    form = _require_nonempty_str(particle.form, f"{context}.form")
+    category = _require_nonempty_str(particle.category, f"{context}.category")
+    value = _require_nonempty_str(particle.value, f"{context}.value")
+    meaning = _require_nonempty_str(particle.meaning, f"{context}.meaning")
     if category not in PARTICLE_CATEGORY_SET:
         raise LexiconError(f"{context} has unknown category {category!r}")
+    if value not in PARTICLE_VALUES_BY_CATEGORY[category]:
+        raise LexiconError(
+            f"{context} has invalid value {value!r} for particle category {category!r}"
+        )
     try:
         validate_syllable(form)
     except Exception as exc:
@@ -306,28 +382,91 @@ def _parse_particle_record(record: Any, index: int) -> ParticleEntry:
     return ParticleEntry(form=form, category=category, value=value, meaning=meaning)
 
 
+def _parse_particle_record(record: Any, index: int) -> ParticleEntry:
+    context = f"particle record #{index}"
+    _require_exact_keys(
+        record,
+        required=("form", "category", "value", "meaning"),
+        context=context,
+    )
+    return _normalize_particle_entry(
+        ParticleEntry(
+            form=record["form"],
+            category=record["category"],
+            value=record["value"],
+            meaning=record["meaning"],
+        ),
+        context,
+    )
+
+
+def _normalize_predicate_frame(
+    frame: Any, context: str
+) -> PredicateFrame:
+    if not isinstance(frame, PredicateFrame):
+        raise LexiconError(f"{context} must be a PredicateFrame")
+    if not isinstance(frame.roles, Mapping):
+        raise LexiconError(f"{context}.roles must be a non-empty object")
+    if isinstance(frame.role_rank, (str, bytes)) or not isinstance(
+        frame.role_rank, (list, tuple)
+    ):
+        raise LexiconError(f"{context}.role_rank must be a non-empty array")
+    return _normalize_predicate_frame_checked(
+        frame.subject_role,
+        frame.object_role,
+        frame.roles,
+        frame.role_rank,
+        context,
+    )
+
+
 def _parse_predicate_frame(record: Any, context: str) -> PredicateFrame:
     _require_exact_keys(
         record,
         required=("subject_role", "object_role", "roles", "role_rank"),
         context=context,
     )
-    subject_role = record["subject_role"]
-    object_role = record["object_role"]
+    raw_roles = record["roles"]
+    if not isinstance(raw_roles, Mapping):
+        raise LexiconError(f"{context}.roles must be a non-empty object")
+    raw_rank = record["role_rank"]
+    if not isinstance(raw_rank, list):
+        raise LexiconError(f"{context}.role_rank must be a non-empty array")
+    return _normalize_predicate_frame_checked(
+        record["subject_role"],
+        record["object_role"],
+        raw_roles,
+        raw_rank,
+        context,
+    )
+
+
+def _normalize_predicate_frame_checked(
+    subject_role: Any,
+    object_role: Any,
+    raw_roles: Mapping[Any, Any],
+    raw_rank: Iterable[Any],
+    context: str,
+) -> PredicateFrame:
+    subject_role = _require_nonempty_str(subject_role, f"{context}.subject_role")
+    object_role = _require_nonempty_str(object_role, f"{context}.object_role")
     if subject_role not in ROLE_NAME_SET:
         raise LexiconError(f"{context}.subject_role is not a permitted role")
     if object_role not in ROLE_NAME_SET:
         raise LexiconError(f"{context}.object_role is not a permitted role")
     if subject_role == object_role:
         raise LexiconError(f"{context} must use distinct subject and object roles")
-    raw_roles = record["roles"]
-    if not isinstance(raw_roles, Mapping) or not raw_roles:
+
+    if not raw_roles:
         raise LexiconError(f"{context}.roles must be a non-empty object")
     roles: dict[str, str] = {}
     for role, requirement in raw_roles.items():
-        if role not in ROLE_NAME_SET:
+        if not isinstance(role, str) or role not in ROLE_NAME_SET:
             raise LexiconError(f"{context}.roles has unknown role {role!r}")
-        if requirement not in {"required", "optional"}:
+        if not isinstance(requirement, str) or requirement not in {
+            "required",
+            "optional",
+        }:
             raise LexiconError(
                 f"{context}.roles[{role!r}] must be 'required' or 'optional'"
             )
@@ -336,55 +475,96 @@ def _parse_predicate_frame(record: Any, context: str) -> PredicateFrame:
         raise LexiconError(f"{context}.roles must include subject_role")
     if object_role not in roles:
         raise LexiconError(f"{context}.roles must include object_role")
-    raw_rank = record["role_rank"]
-    if not isinstance(raw_rank, list) or not raw_rank:
+
+    rank_list = list(raw_rank)
+    if not rank_list:
         raise LexiconError(f"{context}.role_rank must be a non-empty array")
-    if any(role not in ROLE_NAME_SET for role in raw_rank):
-        raise LexiconError(f"{context}.role_rank contains an unknown role")
-    if len(set(raw_rank)) != len(raw_rank):
+    for role in rank_list:
+        if not isinstance(role, str) or role not in ROLE_NAME_SET:
+            raise LexiconError(f"{context}.role_rank contains an unknown role")
+    if len(set(rank_list)) != len(rank_list):
         raise LexiconError(f"{context}.role_rank contains duplicate roles")
-    if set(raw_rank) != set(roles):
+    if set(rank_list) != set(roles):
         raise LexiconError(
             f"{context}.role_rank must list exactly the roles in {context}.roles"
+        )
+    expected_rank = [subject_role, object_role] + [
+        role
+        for role in ROLE_NAMES
+        if role in roles and role not in {subject_role, object_role}
+    ]
+    if rank_list != expected_rank:
+        raise LexiconError(
+            f"{context}.role_rank must follow canonical scope order "
+            f"{expected_rank!r} (subject_role, object_role, then remaining roles "
+            "in canonical order; got "
+            f"{rank_list!r})"
         )
     return PredicateFrame(
         subject_role=subject_role,
         object_role=object_role,
         roles=MappingProxyType(roles),
-        role_rank=tuple(raw_rank),
+        role_rank=tuple(rank_list),
     )
 
 
-def _parse_root_record(
-    record: Any,
-    index: int,
-    *,
-    suffix_forms: frozenset[str],
-) -> RootEntry:
-    context = f"root record #{index}"
-    _require_exact_keys(
-        record,
-        required=("form", "lexical_class", "kind", "gloss"),
-        optional=("examples", "predicate_frame"),
-        context=context,
-    )
-    form = _require_nonempty_str(record["form"], f"{context}.form")
-    lexical_class = record["lexical_class"]
-    kind = record["kind"]
-    gloss = _require_nonempty_str(record["gloss"], f"{context}.gloss")
+def _validate_root_rules(
+    form: str, lexical_class: str, kind: str, has_frame: bool, context: str
+) -> None:
     if lexical_class not in WORD_CLASS_SET:
         raise LexiconError(f"{context} has invalid lexical_class {lexical_class!r}")
     if kind not in {"content", "grammatical"}:
         raise LexiconError(f"{context} has invalid kind {kind!r}")
+    if kind == "grammatical" and form not in GRAMMATICAL_ROOT_FORMS:
+        raise LexiconError(
+            f"{context} has form {form!r}: only the reserved grammatical roots "
+            f"({', '.join(sorted(GRAMMATICAL_ROOT_FORMS))}) may use kind 'grammatical'"
+        )
+    if form in GRAMMATICAL_ROOT_FORMS and kind != "grammatical":
+        raise LexiconError(
+            f"{context} reserved root {form!r} must have kind 'grammatical'"
+        )
+    if kind == "grammatical":
+        if lexical_class != "E":
+            raise LexiconError(
+                f"{context} is grammatical; reserved roots must have lexical_class E"
+            )
+        if has_frame:
+            raise LexiconError(
+                f"{context} is grammatical and cannot define a predicate_frame"
+            )
+    if has_frame and (lexical_class != "P" or kind != "content"):
+        raise LexiconError(
+            f"{context} may only define predicate_frame on a content P root"
+        )
+
+
+def _normalize_root_entry(
+    root: RootEntry, *, suffix_forms: frozenset[str], context: str
+) -> RootEntry:
+    if not isinstance(root, RootEntry):
+        raise LexiconError(f"{context} must be a RootEntry")
+    form = _require_nonempty_str(root.form, f"{context}.form")
     if not is_native_ascii(form) or form != form.lower():
         raise LexiconError(f"{context}.form must be lowercase ASCII")
+    lexical_class = _require_nonempty_str(
+        root.lexical_class, f"{context}.lexical_class"
+    )
+    kind = _require_nonempty_str(root.kind, f"{context}.kind")
+    gloss = _require_nonempty_str(root.gloss, f"{context}.gloss")
     try:
         validate_root_form(form, suffix_forms)
     except Exception as exc:
         raise LexiconError(f"{context}.form {form!r}: {exc}") from exc
 
-    raw_examples = record.get("examples", [])
-    if not isinstance(raw_examples, list):
+    _validate_root_rules(
+        form, lexical_class, kind, root.predicate_frame is not None, context
+    )
+
+    raw_examples = root.examples
+    if isinstance(raw_examples, (str, bytes)) or not isinstance(
+        raw_examples, (list, tuple)
+    ):
         raise LexiconError(f"{context}.examples must be an array")
     examples: list[str] = []
     for example_index, example in enumerate(raw_examples):
@@ -402,26 +582,13 @@ def _parse_root_record(
     if len(set(examples)) != len(examples):
         raise LexiconError(f"{context}.examples contains duplicates")
 
-    predicate_frame = None
-    if "predicate_frame" in record:
-        if lexical_class != "P" or kind != "content":
-            raise LexiconError(
-                f"{context} may only define predicate_frame on a content P root"
-            )
-        predicate_frame = _parse_predicate_frame(
-            record["predicate_frame"], f"{context}.predicate_frame"
+    predicate_frame = (
+        _normalize_predicate_frame(
+            root.predicate_frame, f"{context}.predicate_frame"
         )
-
-    if kind == "grammatical":
-        if lexical_class != "E":
-            raise LexiconError(
-                f"{context} is grammatical; reserved roots must have lexical_class E"
-            )
-        if predicate_frame is not None:
-            raise LexiconError(
-                f"{context} is grammatical and cannot define a predicate_frame"
-            )
-
+        if root.predicate_frame is not None
+        else None
+    )
     return RootEntry(
         form=form,
         lexical_class=lexical_class,
@@ -429,6 +596,42 @@ def _parse_root_record(
         gloss=gloss,
         examples=tuple(examples),
         predicate_frame=predicate_frame,
+    )
+
+
+def _parse_root_record(
+    record: Any,
+    index: int,
+    *,
+    suffix_forms: frozenset[str],
+) -> RootEntry:
+    context = f"root record #{index}"
+    _require_exact_keys(
+        record,
+        required=("form", "lexical_class", "kind", "gloss"),
+        optional=("examples", "predicate_frame"),
+        context=context,
+    )
+    raw_examples = record.get("examples", [])
+    if not isinstance(raw_examples, list):
+        raise LexiconError(f"{context}.examples must be an array")
+    raw_frame = record.get("predicate_frame")
+    predicate_frame = (
+        _parse_predicate_frame(raw_frame, f"{context}.predicate_frame")
+        if raw_frame is not None
+        else None
+    )
+    return _normalize_root_entry(
+        RootEntry(
+            form=record["form"],
+            lexical_class=record["lexical_class"],
+            kind=record["kind"],
+            gloss=record["gloss"],
+            examples=tuple(raw_examples),
+            predicate_frame=predicate_frame,
+        ),
+        suffix_forms=suffix_forms,
+        context=context,
     )
 
 
@@ -444,30 +647,33 @@ class Lexicon:
         affixes: Iterable[AffixEntry],
         particles: Iterable[ParticleEntry],
     ) -> None:
-        if not isinstance(version, str) or not _VERSION_RE.match(version):
+        if not isinstance(version, str) or not _VERSION_RE.fullmatch(version):
             raise LexiconError(f"lexicon_version {version!r} must look like 'v<major>.<minor>'")
-        if not isinstance(namespace, str) or not _NAMESPACE_RE.match(namespace):
+        if not isinstance(namespace, str) or not _NAMESPACE_RE.fullmatch(namespace):
             raise LexiconError(
                 f"namespace {namespace!r} must match ^[a-z][a-z0-9-]*$"
             )
         self.version = version
         self.namespace = namespace
 
-        affix_list = tuple(affixes)
-        particle_list = tuple(particles)
-        root_list = tuple(roots)
+        try:
+            affix_list = tuple(affixes)
+            particle_list = tuple(particles)
+            root_list = tuple(roots)
+        except TypeError as exc:
+            raise LexiconError(
+                "roots, affixes, and particles must be iterables of lexicon entries"
+            ) from exc
 
         affix_by_form: dict[str, AffixEntry] = {}
-        for affix in affix_list:
+        normalized_affixes: list[AffixEntry] = []
+        for index, raw_affix in enumerate(affix_list, start=1):
+            affix = _normalize_affix_entry(raw_affix, f"affix #{index}")
             if affix.form in affix_by_form:
                 raise LexiconError(f"duplicate affix form {affix.form!r}")
-            try:
-                validate_syllable(affix.form)
-            except Exception as exc:
-                raise LexiconError(
-                    f"affix form {affix.form!r} is not a single syllable: {exc}"
-                ) from exc
             affix_by_form[affix.form] = affix
+            normalized_affixes.append(affix)
+        affix_list = tuple(normalized_affixes)
         suffix_forms = frozenset(affix_by_form)
 
         # Validate the complete closed affix inventory for spec v0.1 slots.
@@ -477,37 +683,34 @@ class Lexicon:
         aspect_by_value: dict[str, AffixEntry] = {}
         derivation_by_operation: dict[str, AffixEntry] = {}
         for affix in affix_list:
-            if affix.category == "word_class":
-                assert affix.word_class is not None
+            if affix.category == "word_class" and affix.word_class is not None:
                 if affix.word_class in word_class_by_class:
                     raise LexiconError(
                         f"duplicate word-class suffix for {affix.word_class!r}"
                     )
                 word_class_by_class[affix.word_class] = affix
-            elif affix.category == "number":
-                assert affix.value is not None
+            elif affix.category == "number" and affix.value is not None:
                 if affix.value in number_by_value:
                     raise LexiconError(f"duplicate number suffix for {affix.value!r}")
                 number_by_value[affix.value] = affix
-            elif affix.category == "tense":
-                assert affix.value is not None
+            elif affix.category == "tense" and affix.value is not None:
                 if affix.value in tense_by_value:
                     raise LexiconError(f"duplicate tense suffix for {affix.value!r}")
                 tense_by_value[affix.value] = affix
-            elif affix.category == "aspect":
-                assert affix.value is not None
+            elif affix.category == "aspect" and affix.value is not None:
                 if affix.value in aspect_by_value:
                     raise LexiconError(f"duplicate aspect suffix for {affix.value!r}")
                 aspect_by_value[affix.value] = affix
-            elif affix.category == "derivation":
-                assert affix.operation is not None
+            elif affix.category == "derivation" and affix.operation is not None:
                 if affix.operation in derivation_by_operation:
                     raise LexiconError(
                         f"duplicate derivation suffix for {affix.operation!r}"
                     )
                 derivation_by_operation[affix.operation] = affix
             else:
-                raise LexiconError(f"unknown affix category {affix.category!r}")
+                raise LexiconError(
+                    f"affix {affix.form!r} has inconsistent category fields"
+                )
 
         for label, mapping, expected in (
             ("word_class", word_class_by_class, WORD_CLASS_SET),
@@ -523,56 +726,58 @@ class Lexicon:
                 )
 
         particle_by_form: dict[str, ParticleEntry] = {}
-        for particle in particle_list:
+        normalized_particles: list[ParticleEntry] = []
+        for index, raw_particle in enumerate(particle_list, start=1):
+            particle = _normalize_particle_entry(raw_particle, f"particle #{index}")
             if particle.form in particle_by_form:
                 raise LexiconError(f"duplicate particle form {particle.form!r}")
-            try:
-                validate_syllable(particle.form)
-            except Exception as exc:
-                raise LexiconError(
-                    f"particle form {particle.form!r} is not one syllable: {exc}"
-                ) from exc
-            if particle.category not in PARTICLE_CATEGORY_SET:
-                raise LexiconError(
-                    f"particle {particle.form!r} has unknown category {particle.category!r}"
-                )
             if particle.form in affix_by_form:
                 raise LexiconError(
                     f"form {particle.form!r} is both a particle and a bound suffix"
                 )
             particle_by_form[particle.form] = particle
+            normalized_particles.append(particle)
+
+        particle_values: dict[str, dict[str, ParticleEntry]] = {}
+        for particle in normalized_particles:
+            by_value = particle_values.setdefault(particle.category, {})
+            if particle.value in by_value:
+                raise LexiconError(
+                    f"duplicate particle value {particle.value!r} in category "
+                    f"{particle.category!r} (forms {by_value[particle.value].form!r} "
+                    f"and {particle.form!r})"
+                )
+            by_value[particle.value] = particle
+        for category, expected_values in PARTICLE_VALUES_BY_CATEGORY.items():
+            actual_values = set(particle_values.get(category, {}))
+            if actual_values != set(expected_values):
+                missing = sorted(set(expected_values) - actual_values)
+                extra = sorted(actual_values - set(expected_values))
+                detail = []
+                if missing:
+                    detail.append("missing values: " + ", ".join(missing))
+                if extra:
+                    detail.append("unexpected values: " + ", ".join(extra))
+                raise LexiconError(
+                    f"particle inventory for category {category!r} is incomplete "
+                    f"or invalid ({'; '.join(detail)})"
+                )
+
+        self.particles: Mapping[str, ParticleEntry] = MappingProxyType(particle_by_form)
+        self.affixes: tuple[AffixEntry, ...] = tuple(normalized_affixes)
+        self.affix_by_form: Mapping[str, AffixEntry] = MappingProxyType(affix_by_form)
+        self.suffix_forms: frozenset[str] = suffix_forms
 
         root_by_form: dict[str, RootEntry] = {}
-        for root in root_list:
+        for index, raw_root in enumerate(root_list, start=1):
+            root = _normalize_root_entry(
+                raw_root, suffix_forms=suffix_forms, context=f"root #{index}"
+            )
             if root.form in root_by_form:
                 raise LexiconError(f"duplicate root form {root.form!r}")
-            try:
-                validate_root_form(root.form, suffix_forms)
-            except Exception as exc:
-                raise LexiconError(f"root {root.form!r}: {exc}") from exc
-            if root.lexical_class not in WORD_CLASS_SET:
-                raise LexiconError(
-                    f"root {root.form!r} has invalid lexical_class {root.lexical_class!r}"
-                )
-            if root.kind not in {"content", "grammatical"}:
-                raise LexiconError(f"root {root.form!r} has invalid kind {root.kind!r}")
-            if root.kind == "grammatical" and root.lexical_class != "E":
-                raise LexiconError(
-                    f"grammatical root {root.form!r} must have lexical_class E"
-                )
-            if root.predicate_frame is not None and (
-                root.lexical_class != "P" or root.kind != "content"
-            ):
-                raise LexiconError(
-                    f"root {root.form!r} may only have a predicate_frame on a content P root"
-                )
             root_by_form[root.form] = root
 
         self.roots: Mapping[str, RootEntry] = MappingProxyType(root_by_form)
-        self.particles: Mapping[str, ParticleEntry] = MappingProxyType(particle_by_form)
-        self.affixes: tuple[AffixEntry, ...] = affix_list
-        self.affix_by_form: Mapping[str, AffixEntry] = MappingProxyType(affix_by_form)
-        self.suffix_forms: frozenset[str] = suffix_forms
 
         self.word_class_by_class: Mapping[str, AffixEntry] = MappingProxyType(
             word_class_by_class
@@ -618,19 +823,27 @@ class Lexicon:
     ) -> "Lexicon":
         """Build a validated lexicon from raw JSON-like record dictionaries."""
 
-        affixes = [
-            _parse_affix_record(record, index)
-            for index, record in enumerate(affix_records, start=1)
-        ]
+        try:
+            affixes = [
+                _parse_affix_record(record, index)
+                for index, record in enumerate(affix_records, start=1)
+            ]
+            particles = [
+                _parse_particle_record(record, index)
+                for index, record in enumerate(particle_records, start=1)
+            ]
+        except TypeError as exc:
+            raise LexiconError("affix_records and particle_records must be iterables") from exc
+
         suffix_forms = frozenset(affix.form for affix in affixes)
-        particles = [
-            _parse_particle_record(record, index)
-            for index, record in enumerate(particle_records, start=1)
-        ]
-        roots = [
-            _parse_root_record(record, index, suffix_forms=suffix_forms)
-            for index, record in enumerate(root_records, start=1)
-        ]
+        try:
+            roots = [
+                _parse_root_record(record, index, suffix_forms=suffix_forms)
+                for index, record in enumerate(root_records, start=1)
+            ]
+        except TypeError as exc:
+            raise LexiconError("root_records must be an iterable") from exc
+
         return cls(
             version=version,
             namespace=namespace,
@@ -651,24 +864,6 @@ class Lexicon:
         particle_doc = _read_json_object(particles_path)
         root_doc = _read_json_object(roots_path)
 
-        versions = {
-            affix_doc.get("lexicon_version"),
-            particle_doc.get("lexicon_version"),
-            root_doc.get("lexicon_version"),
-        }
-        if len(versions) != 1:
-            raise LexiconError(
-                "lexicon_version must agree across affixes, particles, and roots files"
-            )
-        namespaces = {
-            affix_doc.get("namespace"),
-            particle_doc.get("namespace"),
-            root_doc.get("namespace"),
-        }
-        if len(namespaces) != 1:
-            raise LexiconError(
-                "namespace must agree across affixes, particles, and roots files"
-            )
         _require_exact_keys(
             affix_doc,
             required=("lexicon_version", "namespace", "affixes"),
@@ -684,6 +879,35 @@ class Lexicon:
             required=("lexicon_version", "namespace", "roots"),
             context=str(roots_path),
         )
+
+        affix_version = _require_nonempty_str(
+            affix_doc["lexicon_version"], f"{affixes_path}: lexicon_version"
+        )
+        particle_version = _require_nonempty_str(
+            particle_doc["lexicon_version"], f"{particles_path}: lexicon_version"
+        )
+        root_version = _require_nonempty_str(
+            root_doc["lexicon_version"], f"{roots_path}: lexicon_version"
+        )
+        if not (affix_version == particle_version == root_version):
+            raise LexiconError(
+                "lexicon_version must agree across affixes, particles, and roots files"
+            )
+
+        affix_namespace = _require_nonempty_str(
+            affix_doc["namespace"], f"{affixes_path}: namespace"
+        )
+        particle_namespace = _require_nonempty_str(
+            particle_doc["namespace"], f"{particles_path}: namespace"
+        )
+        root_namespace = _require_nonempty_str(
+            root_doc["namespace"], f"{roots_path}: namespace"
+        )
+        if not (affix_namespace == particle_namespace == root_namespace):
+            raise LexiconError(
+                "namespace must agree across affixes, particles, and roots files"
+            )
+
         raw_affixes = affix_doc["affixes"]
         raw_particles = particle_doc["particles"]
         raw_roots = root_doc["roots"]
@@ -696,8 +920,8 @@ class Lexicon:
         if not isinstance(raw_roots, list) or not raw_roots:
             raise LexiconError(f"{roots_path}: 'roots' must be a non-empty array")
         return cls.from_records(
-            version=affix_doc["lexicon_version"],
-            namespace=affix_doc["namespace"],
+            version=affix_version,
+            namespace=affix_namespace,
             affix_records=raw_affixes,
             particle_records=raw_particles,
             root_records=raw_roots,
@@ -733,10 +957,10 @@ class Lexicon:
             raise LexiconError(f"unknown particle {form!r}") from exc
 
     def is_particle(self, form: str) -> bool:
-        return form in self.particles
+        return isinstance(form, str) and form in self.particles
 
     def has_root(self, form: str) -> bool:
-        return form in self.roots
+        return isinstance(form, str) and form in self.roots
 
 
 def _read_json_object(path: str | Path) -> dict[str, Any]:
@@ -753,5 +977,11 @@ def _read_json_object(path: str | Path) -> dict[str, Any]:
     return data
 
 
+PACKAGE_DATA_DIR = Path(__file__).resolve().parent / "data"
+_PACKAGED_LEXICON_DIR = PACKAGE_DATA_DIR / "lexicon" / "v0.1"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_LEXICON_DIR = REPO_ROOT / "data" / "lexicon" / "v0.1"
+DEFAULT_LEXICON_DIR = (
+    _PACKAGED_LEXICON_DIR
+    if _PACKAGED_LEXICON_DIR.is_dir()
+    else REPO_ROOT / "data" / "lexicon" / "v0.1"
+)

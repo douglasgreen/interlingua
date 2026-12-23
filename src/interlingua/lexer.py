@@ -97,9 +97,12 @@ def tokenize(text: str) -> list[Token]:
             i += 1
             continue
 
-        prefix = text[i : i + 3].lower()
+        prefix = normalize_native_case(text[i : i + 3])
         if prefix == "la{":
-            decoded, raw, end = scan_literal_token(text, i)
+            try:
+                decoded, raw, end = scan_literal_token(text, i)
+            except StructuralError as exc:
+                raise TokenizeError(str(exc)) from exc
             _ensure_boundary(text, end, "foreign literal token")
             tokens.append(
                 Token(TokenKind.LITERAL, decoded, raw, i, end)
@@ -107,7 +110,10 @@ def tokenize(text: str) -> list[Token]:
             i = end
             continue
         if prefix == "re{":
-            tag, raw, end = scan_ref_tag(text, i)
+            try:
+                tag, raw, end = scan_ref_tag(text, i)
+            except StructuralError as exc:
+                raise TokenizeError(str(exc)) from exc
             _ensure_boundary(text, end, "reference tag")
             tokens.append(Token(TokenKind.REF_TAG, tag, raw, i, end))
             i = end

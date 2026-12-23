@@ -166,5 +166,104 @@ class MorphologyConformanceTests(unittest.TestCase):
             self.engine.analyze("kasatopamepeme")
 
 
+class MorphologyRegressionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.lexicon = Lexicon.load_default()
+        cls.engine = MorphologyEngine(cls.lexicon)
+
+    def test_generate_derivations_requires_ordered_sequence(self) -> None:
+        self.assertEqual(
+            self.engine.generate("lubi", derivations=["collective"]), "lubifaso"
+        )
+        for bad in (None, 123, {"collective", "resemblance"}, {"collective": 1}, "collective"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(MorphologyError):
+                    self.engine.generate("lubi", derivations=bad)  # type: ignore[arg-type]
+
+    def test_generate_unhashable_values_raise_morphology_error(self) -> None:
+        for kwargs in (
+            {"number": []},
+            {"number": {}},
+            {"word_class": []},
+            {"word_class": {}},
+            {"tense": []},
+            {"aspect": {}},
+            {"derivations": [None]},
+            {"derivations": [[]]},
+        ):
+            with self.subTest(kwargs=kwargs):
+                root = "kasa" if "tense" in kwargs or "aspect" in kwargs else "lubi"
+                if "word_class" in kwargs:
+                    root = "lubi"
+                with self.assertRaises(MorphologyError):
+                    self.engine.generate(root, **kwargs)  # type: ignore[arg-type]
+
+    def test_suffix_slot_order_checked_before_root_lookup(self) -> None:
+        # kasotope would strip to unknown root candidate 'ka' if root lookup ran
+        # before suffix slot validation; slot order must be reported first.
+        with self.assertRaises(MorphologyError) as ctx:
+            self.engine.analyze("kasotope")
+        message = str(ctx.exception)
+        self.assertNotIn("unknown root 'ka'", message)
+        self.assertIn("suffix order", message.lower())
+
+    def test_number_class_words_generate_and_analyze(self) -> None:
+        import copy
+        import json
+
+        from tests.support import DATA_DIR
+
+        root_doc = json.loads(
+            (DATA_DIR / "lexicon" / "v0.1" / "roots.json").read_text(encoding="utf-8")
+        )
+        roots = copy.deepcopy(root_doc["roots"])
+        roots.append(
+            {
+                "form": "saka",
+                "lexical_class": "N",
+                "kind": "content",
+                "gloss": "number",
+            }
+        )
+        lex = Lexicon.from_records(
+            version="v0.1",
+            namespace="sample",
+            affix_records=self.lexicon_records("affixes", "affixes"),
+            particle_records=self.lexicon_records("particles", "particles"),
+            root_records=roots,
+        )
+        eng = MorphologyEngine(lex)
+        word = eng.generate("saka", word_class="N")
+        self.assertEqual(word, "sakako")
+        analysis = eng.analyze(word)
+        self.assertEqual(analysis.word_class, "N")
+        self.assertEqual(analysis.root.form, "saka")
+        for kwargs in ({"number": "plural"}, {"tense": "past"}):
+            with self.assertRaises(MorphologyError):
+                eng.generate("saka", **kwargs)  # type: ignore[arg-type]
+        # Class N is not licensed in v0.1 clause syntax (parser rejects cleanly).
+        from interlingua import ParseError, Parser
+
+        with self.assertRaises(ParseError):
+            Parser(lexicon=lex).parse("sakako kasatope ju lubiso.")
+
+    def lexicon_records(self, stem: str, key: str) -> list:
+        import json
+
+        from tests.support import DATA_DIR
+
+        doc = json.loads(
+            (DATA_DIR / "lexicon" / "v0.1" / f"{stem}.json").read_text(encoding="utf-8")
+        )
+        return doc[key]
+
+    def test_reserved_roots_take_no_derivations(self) -> None:
+        with self.assertRaises(MorphologyError):
+            self.engine.generate("mira", derivations=["collective"])
+        with self.assertRaises(MorphologyError):
+            self.engine.analyze("mirafiso")
+
+
 if __name__ == "__main__":
     unittest.main()

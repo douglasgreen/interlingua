@@ -22,12 +22,17 @@ Versioning policy:
 
 The AST schema is JSON Schema draft 2020-12 (`docs/spec/v0.1/ast.schema.json`).
 `docs/spec/v0.1/example.ast.json` is the canonical example for
-`zo Ana kasatope ju lubiso.`
+`zo Ana kasatope ju lubiso.` parsed with `document_id="spec-example-1"`.
+The reference implementation validates against it with the stdlib-only
+draft 2020-12 subset validator in `src/interlingua/ast.py` (`validate_ast`);
+`validate_json_schema` exposes the same validator for lexicon data against the
+schemas in `data/lexicon/schema/`.
 
 ## Open items outside v0.1
 
-- Core lexicon (Phase 4) and content-root predicate frames.
+- Core lexicon (Phase 4) and full v1 content-root predicate frames (sample predicate
+  frames exist in `data/lexicon/v0.1/roots.json` for the illustrative sample roots).
 - Document-envelope JSON Schema and YAML mapping (Phase 5).
-- Embedded subclauses, solver export formats, and any grammar extensions identified in
-  Phase 2/3 conformance work.
+- Embedded subclauses in the surface grammar and any future grammar extensions
+  (`proposition` nodes exist in AST schema v0.1 for tooling/future extensions).
 - Final project name and public identifier rename (Phase 7 release gate).

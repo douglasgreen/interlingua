@@ -2,10 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:interlingua:lexicon:particles:0.1",
   "title": "Interlingua closed particle inventory (v0.1 schema)",
-  "description": "Closed inventory of native free particles. All forms are monosyllabic and disjoint from bound suffixes and roots as standalone words.",
+  "description": "Closed inventory of native free particles. All forms are monosyllabic and disjoint from bound suffixes and roots as standalone words. Each category admits exactly its normative spec v0.1 value set.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["lexicon_version", "namespace", "particles"],
+  "required": [
+    "lexicon_version",
+    "namespace",
+    "particles"
+  ],
   "properties": {
     "lexicon_version": {
       "type": "string",
@@ -18,36 +22,450 @@
     "particles": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/particle" }
+      "items": {
+        "$ref": "#/$defs/particle"
+      }
     }
   },
   "$defs": {
-    "particle": {
+    "clause_type_particle": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["form", "category", "value", "meaning"],
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
       "properties": {
-        "form": { "type": "string", "pattern": "^[a-z]{2,3}$" },
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
         "category": {
+          "const": "clause_type"
+        },
+        "value": {
           "enum": [
-            "clause_type",
-            "negation",
-            "modality",
-            "evidentiality",
-            "politeness",
-            "role",
-            "topic_focus",
-            "quantifier",
-            "definiteness",
-            "countability",
-            "clusivity",
-            "connective",
-            "name_marker"
+            "polar_question",
+            "content_question",
+            "command"
           ]
         },
-        "value": { "type": "string", "minLength": 1 },
-        "meaning": { "type": "string", "minLength": 1 }
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
       }
+    },
+    "negation_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "negation"
+        },
+        "value": {
+          "enum": [
+            "negative"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "modality_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "modality"
+        },
+        "value": {
+          "enum": [
+            "possible",
+            "necessary",
+            "unspec"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "evidentiality_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "evidentiality"
+        },
+        "value": {
+          "enum": [
+            "witnessed",
+            "hearsay",
+            "inferred",
+            "unspec"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "politeness_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "politeness"
+        },
+        "value": {
+          "enum": [
+            "informal",
+            "formal",
+            "honorific",
+            "unspec"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "role_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "role"
+        },
+        "value": {
+          "enum": [
+            "subject",
+            "object",
+            "recipient",
+            "experiencer",
+            "instrument",
+            "location",
+            "time",
+            "cause",
+            "purpose",
+            "comitative",
+            "source",
+            "goal",
+            "manner"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "topic_focus_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "topic_focus"
+        },
+        "value": {
+          "enum": [
+            "topic",
+            "focus"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "quantifier_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "quantifier"
+        },
+        "value": {
+          "enum": [
+            "existential",
+            "universal",
+            "unspec"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "definiteness_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "definiteness"
+        },
+        "value": {
+          "enum": [
+            "definite",
+            "indefinite",
+            "unspec"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "countability_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "countability"
+        },
+        "value": {
+          "enum": [
+            "count",
+            "mass",
+            "unspec"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "clusivity_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "clusivity"
+        },
+        "value": {
+          "enum": [
+            "inclusive",
+            "exclusive",
+            "unspec"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "connective_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "connective"
+        },
+        "value": {
+          "enum": [
+            "conjunction",
+            "disjunction"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "name_marker_particle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "form",
+        "category",
+        "value",
+        "meaning"
+      ],
+      "properties": {
+        "form": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}$"
+        },
+        "category": {
+          "const": "name_marker"
+        },
+        "value": {
+          "enum": [
+            "name"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "particle": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/clause_type_particle"
+        },
+        {
+          "$ref": "#/$defs/negation_particle"
+        },
+        {
+          "$ref": "#/$defs/modality_particle"
+        },
+        {
+          "$ref": "#/$defs/evidentiality_particle"
+        },
+        {
+          "$ref": "#/$defs/politeness_particle"
+        },
+        {
+          "$ref": "#/$defs/role_particle"
+        },
+        {
+          "$ref": "#/$defs/topic_focus_particle"
+        },
+        {
+          "$ref": "#/$defs/quantifier_particle"
+        },
+        {
+          "$ref": "#/$defs/definiteness_particle"
+        },
+        {
+          "$ref": "#/$defs/countability_particle"
+        },
+        {
+          "$ref": "#/$defs/clusivity_particle"
+        },
+        {
+          "$ref": "#/$defs/connective_particle"
+        },
+        {
+          "$ref": "#/$defs/name_marker_particle"
+        }
+      ]
     }
   }
 }

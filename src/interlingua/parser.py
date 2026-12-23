@@ -8,20 +8,20 @@ tree to the canonical semantic AST defined by spec v0.1 §6.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from bisect import bisect_right
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from lark import Lark, Token as LarkToken, Tree
-from lark.exceptions import LarkError
+from lark.exceptions import LarkError, UnexpectedInput
 from lark.lexer import Lexer
 
 from .ast import AST_VERSION, LANG_VERSION, validate_ast
 from .errors import (
     ASTValidationError,
     CompilationError,
-    InterlinguaError,
     MorphologyError,
     ParseError,
     StructuralError,
@@ -31,13 +31,21 @@ from .lexer import Token, TokenKind, tokenize
 from .lexicon import Lexicon, ParticleEntry
 from .morphology import MorphAnalysis, MorphologyEngine
 from .structures import (
+    FOOTNOTE_SLUG_RE,
     NameMapping,
     parse_entity_table,
     parse_name_footnote_definitions,
     resolve_name,
 )
 
-GRAMMAR_PATH = Path(__file__).resolve().parents[2] / "grammar" / "interlingua.lark"
+_PACKAGED_GRAMMAR_PATH = (
+    Path(__file__).resolve().parent / "data" / "grammar" / "interlingua.lark"
+)
+GRAMMAR_PATH = (
+    _PACKAGED_GRAMMAR_PATH
+    if _PACKAGED_GRAMMAR_PATH.is_file()
+    else Path(__file__).resolve().parents[2] / "grammar" / "interlingua.lark"
+)
 
 _EMPTY_FEATURES = {
     "number": "unspec",
@@ -101,7 +109,16 @@ class _TokenStreamLexer(Lexer):
         for index, item in enumerate(data):
             if not isinstance(item, _GrammarToken):
                 raise ParseError("invalid token stream item")
-            yield LarkToken(item.grammar_type, str(index))
+            yield LarkToken(
+                item.grammar_type,
+                str(index),
+                start_pos=item.start_pos,
+                end_pos=item.end_pos,
+                line=item.line,
+                column=item.column,
+                end_line=item.end_line,
+                end_column=item.end_column,
+            )
 
 
 @dataclass(frozen=True)
@@ -110,6 +127,12 @@ class _GrammarToken:
     grammar_type: str
     particle: ParticleEntry | None = None
     analysis: MorphAnalysis | None = None
+    start_pos: int = 0
+    end_pos: int = 0
+    line: int = 1
+    column: int = 1
+    end_line: int = 1
+    end_column: int = 1
 
 
 @dataclass(frozen=True)
@@ -240,12 +263,25 @@ class _Compiler:
         ]
         if not inner:
             raise CompilationError("empty parenthesized clause group")
-        result = self._compile_clause_expr(inner[0])
-        if result.get("node_type") != "group":
-            raise CompilationError(
-                "parentheses must group a coordinated clause expression"
-            )
-        return result
+        if not self._has_direct_connective(inner[0]):
+            raise CompilationError("parentheses must enclose a clause coordination")
+        return self._compile_clause_expr(inner[0])
+
+    @classmethod
+    def _has_direct_connective(cls, expr_tree: Tree) -> bool:
+        """True when *expr_tree* contains a ``za``/``ze`` at its top level.
+
+        Rejects both bare ``(A)`` and redundant wrappers ``((A za B))`` in O(1)
+        without recursing into nested parentheses.
+        """
+
+        level_one = cls._single_tree(expr_tree)  # clause_or or np_or
+        conjunction_trees = [
+            child for child in level_one.children if isinstance(child, Tree)
+        ]
+        if len(conjunction_trees) > 1:
+            return True
+        return any(len(and_tree.children) > 1 for and_tree in conjunction_trees)
 
     def _compile_clause(self, tree: Tree) -> dict[str, Any]:
         operator_trees = [
@@ -322,7 +358,8 @@ class _Compiler:
                 scope.append("negation")
             elif category == "modality":
                 modality = value
-                scope.append("modality")
+                if value != "unspec":
+                    scope.append("modality")
             elif category == "evidentiality":
                 evidentiality = value
             elif category == "politeness":
@@ -441,20 +478,6 @@ class _Compiler:
             if marked.result.interrogative:
                 marked_interrogatives += 1
 
-        total_interrogatives = marked_interrogatives + unmarked_interrogatives
-        if clause_type != "content_question" and total_interrogatives:
-            raise CompilationError(
-                "interrogative pronoun kaveso is permitted only in a si clause"
-            )
-        if unmarked_interrogatives:
-            raise CompilationError(
-                "content-question kaveso must head a role-marked argument phrase"
-            )
-        if clause_type == "content_question" and not marked_interrogatives:
-            raise CompilationError(
-                "content question (si) requires a role-marked phrase headed by kaveso"
-            )
-
         realized: dict[str, dict[str, Any]] = {}
         for role, node, _marked in realizations:
             if role in realized:
@@ -472,6 +495,21 @@ class _Compiler:
             else:
                 raise CompilationError(
                     f"required role {role!r} is missing for predicate root {root.form!r}"
+                )
+
+        total_kaveso = _count_interrogative_references(roles)
+        if clause_type != "content_question" and total_kaveso:
+            raise CompilationError(
+                "interrogative pronoun kaveso is permitted only in a si clause"
+            )
+        if clause_type == "content_question":
+            if total_kaveso != 1:
+                raise CompilationError(
+                    "content question (si) requires exactly one kaveso argument"
+                )
+            if unmarked_interrogatives or marked_interrogatives != 1:
+                raise CompilationError(
+                    "content question kaveso must head a role-marked argument phrase"
                 )
 
         return {
@@ -598,17 +636,22 @@ class _Compiler:
         tag = self._compile_ref_tag(tag_tree) if tag_tree is not None else None
 
         if root.form == "vesa":
-            if features or modifiers or tag is not None:
+            if (
+                any(value != "unspec" for value in features.values())
+                or modifiers
+                or tag is not None
+                or analysis.number != "unspec"
+            ):
                 raise CompilationError(
-                    "explicitly unspecified entity vesaso cannot take features, "
-                    "modifiers, or a reference tag"
+                    "explicitly unspecified entity vesaso cannot take non-unspec "
+                    "features, singular/plural number, modifiers, or a reference tag"
                 )
             return _NPResult(node={"node_type": "unspec", "category": "entity"})
 
         if root.form in _PRONOUN_KINDS:
             return self._compile_pronoun(analysis, features, modifiers, tag)
 
-        if "clusivity" in features:
+        if features.get("clusivity", "unspec") != "unspec":
             raise CompilationError(
                 "clusivity is licensed only on first-person plural mirasoni"
             )
@@ -650,20 +693,25 @@ class _Compiler:
         root = analysis.root
         pronoun = _PRONOUN_KINDS[root.form]
 
-        unsupported = set(features) - {"clusivity"}
+        unsupported = {
+            key
+            for key, value in features.items()
+            if key != "clusivity" and value != "unspec"
+        }
         if unsupported or modifiers:
             raise CompilationError(
-                "pronoun phrases support only clusivity; other NP prefixes and "
-                "modifiers cannot be represented in the v0.1 reference AST"
+                "pronoun phrases support only clusivity (and explicit unspec "
+                "prefixes); other NP prefixes and modifiers cannot be represented "
+                "in the v0.1 reference AST"
             )
 
-        clusivity = "unspec"
-        if "clusivity" in features:
-            if root.form != "mira" or analysis.number != "plural":
-                raise CompilationError(
-                    "clusivity is licensed only on first-person plural mirasoni"
-                )
-            clusivity = features["clusivity"]
+        clusivity = features.get("clusivity", "unspec")
+        if clusivity != "unspec" and (
+            root.form != "mira" or analysis.number != "plural"
+        ):
+            raise CompilationError(
+                "clusivity is licensed only on first-person plural mirasoni"
+            )
 
         if tag is None:
             if pronoun == "first":
@@ -675,12 +723,15 @@ class _Compiler:
         elif tag == "unresolved":
             resolution = {"kind": "unresolved", "explicit": True}
         elif tag == "deictic":
-            if pronoun == "first":
-                resolution = {"kind": "deictic", "person": "first"}
-            elif pronoun == "second":
-                resolution = {"kind": "deictic", "person": "second"}
-            else:
-                resolution = {"kind": "unresolved", "explicit": True}
+            if pronoun not in {"first", "second"}:
+                raise CompilationError(
+                    "re{deictic} is licensed only on first/second-person pronoun phrases"
+                )
+            resolution = {"kind": "deictic", "person": pronoun}
+        elif pronoun == "interrogative":
+            raise CompilationError(
+                "interrogative pronoun kaveso cannot take a reference tag"
+            )
         else:
             resolution = {"kind": "tag", "tag": tag}
 
@@ -802,15 +853,10 @@ class _Compiler:
         ]
         if len(inner_trees) != 1:
             raise CompilationError("malformed parenthesized NP group")
+        if not self._has_direct_connective(inner_trees[0]):
+            raise CompilationError("parentheses must enclose an NP coordination")
         result = self._compile_np_expr(inner_trees[0])
-        if result.node.get("node_type") != "group":
-            raise CompilationError(
-                "parentheses must group a coordinated noun phrase expression"
-            )
-        return _NPResult(
-            node=result.node,
-            interrogative=result.interrogative,
-        )
+        return _NPResult(node=result.node, interrogative=False)
 
     def _compile_np_expr(self, tree: Tree) -> _NPResult:
         if self._data(tree) != "np_expr":
@@ -828,10 +874,7 @@ class _Compiler:
         if len(parts) == 1:
             return parts[0]
         group = self._make_group("disjunction", [part.node for part in parts])
-        return _NPResult(
-            node=group,
-            interrogative=any(part.interrogative for part in parts),
-        )
+        return _NPResult(node=group, interrogative=False)
 
     def _compile_np_and(self, tree: Tree) -> _NPResult:
         parts = [
@@ -844,10 +887,7 @@ class _Compiler:
         if len(parts) == 1:
             return parts[0]
         group = self._make_group("conjunction", [part.node for part in parts])
-        return _NPResult(
-            node=group,
-            interrogative=any(part.interrogative for part in parts),
-        )
+        return _NPResult(node=group, interrogative=False)
 
     def _compile_np_atom(self, tree: Tree) -> _NPResult:
         return self._compile_unmarked_np(self._single_tree(tree))
@@ -895,6 +935,26 @@ class _Compiler:
                 continue
             result[key] = self._finalize(item, counters)
         return result
+
+
+def _count_interrogative_references(value: Any) -> int:
+    count = 0
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if item.get("node_type") == "reference":
+                source = item.get("source")
+                if (
+                    isinstance(source, dict)
+                    and source.get("kind") == "pronoun"
+                    and source.get("pronoun") == "interrogative"
+                ):
+                    count += 1
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return count
 
 
 class Parser:
@@ -950,8 +1010,8 @@ class Parser:
         if isinstance(definitions, Mapping):
             normalized: dict[str, NameMapping] = {}
             for slug, mapping in definitions.items():
-                if not isinstance(slug, str) or not slug:
-                    raise StructuralError("footnote definition slugs must be non-empty strings")
+                if not isinstance(slug, str) or not FOOTNOTE_SLUG_RE.fullmatch(slug):
+                    raise StructuralError(f"invalid footnote definition slug {slug!r}")
                 if isinstance(mapping, NameMapping):
                     normalized[slug] = mapping
                 elif isinstance(mapping, Mapping):
@@ -973,12 +1033,34 @@ class Parser:
             phase1_tokens = tokenize(text)
         except (TokenizeError, StructuralError) as exc:
             raise ParseError(str(exc)) from exc
+        line_starts = [0]
+        for index, ch in enumerate(text):
+            if ch == "\n":
+                line_starts.append(index + 1)
+
+        def position(pos: int) -> tuple[int, int]:
+            line_index = bisect_right(line_starts, pos) - 1
+            return line_index + 1, pos - line_starts[line_index] + 1
+
         records: list[_GrammarToken] = []
         for token in phase1_tokens:
             try:
-                records.append(self._classify_token(token))
+                record = self._classify_token(token)
             except MorphologyError as exc:
                 raise ParseError(str(exc)) from exc
+            start_line, start_col = position(token.start)
+            end_line, end_col = position(token.end)
+            records.append(
+                replace(
+                    record,
+                    start_pos=token.start,
+                    end_pos=token.end,
+                    line=start_line,
+                    column=start_col,
+                    end_line=end_line,
+                    end_column=end_col,
+                )
+            )
         return records
 
     def _classify_token(self, token: Token) -> _GrammarToken:
@@ -987,7 +1069,8 @@ class Parser:
             classification = self.engine.classify(token.text)
             if classification.kind == "particle":
                 particle = classification.particle
-                assert particle is not None
+                if particle is None:  # pragma: no cover - classifier guarantees it
+                    raise ParseError("particle classification missing particle entry")
                 category = particle.category
                 if category == "clause_type":
                     grammar_type = "CLAUSE_TYPE"
@@ -1024,7 +1107,8 @@ class Parser:
                     raise ParseError(f"unsupported particle category {category!r}")
                 return _GrammarToken(token, grammar_type, particle=particle)
             analysis = classification.analysis
-            assert analysis is not None
+            if analysis is None:  # pragma: no cover - classifier guarantees it
+                raise ParseError("content word classification missing analysis")
             if analysis.word_class == "N":
                 raise ParseError(
                     "number/unit words (class N) are not licensed by v0.1 clause syntax"
@@ -1057,8 +1141,39 @@ class Parser:
     def _parse_records(self, records: list[_GrammarToken]) -> Tree:
         try:
             return _load_lark().parse(records)
+        except UnexpectedInput as exc:
+            raise ParseError(self._format_unexpected(exc, records)) from exc
         except LarkError as exc:
             raise ParseError(f"syntax error: {exc}") from exc
+        except RecursionError as exc:
+            raise ParseError("input nesting exceeds maximum supported depth") from exc
+
+    @staticmethod
+    def _format_unexpected(exc: UnexpectedInput, records: list[_GrammarToken]) -> str:
+        expected = sorted(str(item) for item in (getattr(exc, "expected", None) or ()))
+        expected_text = (
+            "; expected " + ", ".join(expected[:10]) + (" ..." if len(expected) > 10 else "")
+            if expected
+            else ""
+        )
+        token = getattr(exc, "token", None)
+        if token is not None and str(getattr(token, "value", "")).isdigit():
+            index = int(token.value)
+            if 0 <= index < len(records):
+                src = records[index].source
+                line = getattr(token, "line", None) or records[index].line
+                column = getattr(token, "column", None) or records[index].column
+                return (
+                    f"syntax error at line {line}, column {column}: "
+                    f"unexpected token {src.raw!r}{expected_text}"
+                )
+        if records:
+            last = records[-1]
+            return (
+                f"syntax error at end of input (after line {last.end_line}, "
+                f"column {last.end_column}){expected_text}"
+            )
+        return f"syntax error at line 1, column 1: empty input{expected_text}"
 
     def parse_tree(self, text: str) -> Tree:
         """Tokenize *text* and return the raw Lark syntax tree."""
@@ -1072,14 +1187,18 @@ class Parser:
 
         records = self._prepare_stream(text)
         tree = self._parse_records(records)
-        compiled = _Compiler(self, records).compile_document(
-            tree,
-            document_id=document_id if document_id is not None else self.document_id,
-        )
         try:
+            compiled = _Compiler(self, records).compile_document(
+                tree,
+                document_id=document_id if document_id is not None else self.document_id,
+            )
             validate_ast(compiled)
         except ASTValidationError as exc:
             raise CompilationError(f"compiled AST failed schema validation: {exc}") from exc
+        except CompilationError:
+            raise
+        except RecursionError as exc:
+            raise ParseError("input nesting exceeds maximum supported depth") from exc
         return compiled
 
     def parse_document(
@@ -1101,33 +1220,31 @@ class Parser:
         return sentences[0]
 
 
+_PARSER_KWARG_KEYS = frozenset(
+    {"lexicon", "engine", "footnote_definitions", "entity_table", "document_id"}
+)
+
+
+def _split_parser_kwargs(kwargs: Mapping[str, Any]) -> dict[str, Any]:
+    unknown = set(kwargs) - _PARSER_KWARG_KEYS
+    if unknown:
+        raise TypeError(
+            "unexpected keyword argument(s): "
+            + ", ".join(sorted(str(key) for key in unknown))
+        )
+    return dict(kwargs)
+
+
 def parse_document(text: str, **kwargs: Any) -> dict[str, Any]:
     """Convenience wrapper around :class:`Parser` for a document."""
 
-    parser_keys = {
-        "lexicon",
-        "engine",
-        "footnote_definitions",
-        "entity_table",
-        "document_id",
-    }
-    parser_kwargs = {k: v for k, v in kwargs.items() if k in parser_keys}
-    parse_kwargs = {k: v for k, v in kwargs.items() if k not in parser_keys}
-    return Parser(**parser_kwargs).parse_document(text, **parse_kwargs)
+    return Parser(**_split_parser_kwargs(kwargs)).parse_document(text)
 
 
 def parse_sentence(text: str, **kwargs: Any) -> dict[str, Any]:
     """Convenience wrapper around :class:`Parser` for one sentence."""
 
-    parser_keys = {
-        "lexicon",
-        "engine",
-        "footnote_definitions",
-        "entity_table",
-        "document_id",
-    }
-    parser_kwargs = {k: v for k, v in kwargs.items() if k in parser_keys}
-    return Parser(**parser_kwargs).parse_sentence(text)
+    return Parser(**_split_parser_kwargs(kwargs)).parse_sentence(text)
 
 
 def parse(text: str, **kwargs: Any) -> dict[str, Any]:

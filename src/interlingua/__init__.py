@@ -7,7 +7,14 @@ logic checker with opt-in solver exports. The working project name is a
 placeholder pending the Phase 7 rename gate.
 """
 
-from .ast import AST_SCHEMA_PATH, AST_VERSION, LANG_VERSION, load_ast_schema, validate_ast
+from .ast import (
+    AST_SCHEMA_PATH,
+    AST_VERSION,
+    LANG_VERSION,
+    load_ast_schema,
+    validate_ast,
+    validate_json_schema,
+)
 from .errors import (
     ASTValidationError,
     CompilationError,
@@ -147,6 +154,7 @@ __all__ = [
     "stressed_syllable",
     "tokenize",
     "validate_ast",
+    "validate_json_schema",
     "validate_native_word_shape",
     "validate_root_form",
     "validate_syllable",

@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import unittest
-from pathlib import Path
 
 from interlingua import (
     Lexicon,
     MorphologyEngine,
-    StructuralError,
     TokenKind,
     TokenizeError,
     encode_literal_token,
@@ -62,7 +60,7 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(tokens[3].raw, "LA{Foo}")
 
     def test_attached_name_footnote(self) -> None:
-        kinds, texts, tokens = self._kinds_and_texts(
+        kinds, _, tokens = self._kinds_and_texts(
             "zo Ana[^n-ana] kasatope."
         )
         self.assertEqual(kinds[0], TokenKind.NAME_MARKER)
@@ -122,7 +120,9 @@ class TokenizerTests(unittest.TestCase):
         ]
         for text in invalid:
             with self.subTest(text=text):
-                with self.assertRaises(StructuralError):
+                from interlingua import TokenizeError
+
+                with self.assertRaises(TokenizeError):
                     tokenize(text)
 
     def test_tokenized_native_tokens_validate(self) -> None:
@@ -200,6 +200,28 @@ class SampleSentenceTests(unittest.TestCase):
         self.assertIn("你好", seen_literals)
         self.assertIn("a } b", seen_literals)
         self.assertIn("Schadenfreude", seen_literals)
+
+
+class LexerRegressionTests(unittest.TestCase):
+    def test_tokenize_failures_raise_tokenize_error(self) -> None:
+        for text in ("la{unclosed", "re{unclosed", "re{Tag}", "zo Ana-"):
+            with self.subTest(text=text):
+                with self.assertRaises(TokenizeError):
+                    tokenize(text)
+
+    def test_token_offsets_slice_raw_source(self) -> None:
+        text = "zo Moskva kasatope la{a b} re{x} (su)."
+        tokens = tokenize(text)
+        self.assertTrue(tokens)
+        for tok in tokens:
+            with self.subTest(token=tok):
+                self.assertEqual(text[tok.start : tok.end], tok.raw)
+                self.assertGreaterEqual(tok.start, 0)
+                self.assertLessEqual(tok.end, len(text))
+
+    def test_unicode_line_breaks_tokenize_as_tokenize_error(self) -> None:
+        with self.assertRaises(TokenizeError):
+            tokenize("la{a\u2028b}")
 
 
 if __name__ == "__main__":

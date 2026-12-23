@@ -19,11 +19,37 @@ SCRIPT_RE = re.compile(r"^[A-Z][a-z]{3}$")
 TAG_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 FOOTNOTE_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
+# Every code point on which Python str.splitlines() breaks, plus C1 NEL/LS/PS.
+LINE_BREAK_CHARS = frozenset("\n\x0b\x0c\r\x1c\x1d\x1e\x85\u2028\u2029")
+ASCII_UPPER_TO_LOWER = str.maketrans(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"
+)
+
 ENTITY_TYPE_VALUES = frozenset({"person", "place", "organization", "other", "unspec"})
 GENDER_VALUES = frozenset({"feminine", "masculine", "neuter", "unspec"})
 MAPPING_FIELDS = frozenset(
     {"original", "script", "type", "gender", "transliteration"}
 )
+
+
+def _require_scan_position(text: Any, start: Any) -> None:
+    if not isinstance(text, str):
+        raise StructuralError("text to scan must be a string")
+    if (
+        isinstance(start, bool)
+        or not isinstance(start, int)
+        or start < 0
+        or start >= len(text)
+    ):
+        raise StructuralError(f"invalid scan start position {start!r}")
+
+
+def _has_line_break(text: str) -> bool:
+    return any(ch in LINE_BREAK_CHARS for ch in text)
+
+
+def _has_surrogate(text: str) -> bool:
+    return any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
 
 def is_name_char(ch: str) -> bool:
@@ -46,10 +72,9 @@ def scan_name_token(text: str, start: int = 0) -> tuple[str, int]:
     Returns ``(surface, end_index)`` with exact case and Unicode preserved.
     """
 
-    if not isinstance(text, str):
-        raise StructuralError("name token must be a string")
+    _require_scan_position(text, start)
     n = len(text)
-    if start < 0 or start >= n or not is_name_char(text[start]):
+    if not is_name_char(text[start]):
         raise StructuralError("expected a name token")
 
     def scan_atom(pos: int) -> int:
@@ -101,17 +126,20 @@ def scan_literal_token(text: str, start: int = 0) -> tuple[str, str, int]:
     apart from ``\\\\`` -> ``\\`` and ``\\}`` -> ``}`` decoding.
     """
 
-    if not isinstance(text, str):
-        raise StructuralError("literal token must be a string")
-    if start < 0 or start + 3 > len(text) or text[start : start + 3].lower() != "la{":
+    _require_scan_position(text, start)
+    if start + 3 > len(text) or text[start : start + 3].translate(ASCII_UPPER_TO_LOWER) != "la{":
         raise StructuralError("expected a literal token beginning with 'la{'")
     i = start + 3
     n = len(text)
     decoded: list[str] = []
     while i < n:
         ch = text[i]
-        if ch in "\r\n":
+        if ch in LINE_BREAK_CHARS:
             raise StructuralError("line breaks are forbidden inside a foreign literal")
+        if 0xD800 <= ord(ch) <= 0xDFFF:
+            raise StructuralError(
+                "surrogate code points are not valid UTF-8 literal characters"
+            )
         if ch == "\\":
             if i + 1 < n and text[i + 1] in ("\\", "}"):
                 decoded.append(text[i + 1])
@@ -133,7 +161,7 @@ def parse_literal_token(token: str) -> str:
 
     if not isinstance(token, str) or not token:
         raise StructuralError("literal token must be a non-empty string")
-    if token[:3].lower() != "la{":
+    if token[:3].translate(ASCII_UPPER_TO_LOWER) != "la{":
         raise StructuralError("literal token must have the form la{...}")
     decoded, _raw, end = scan_literal_token(token, 0)
     if end != len(token):
@@ -146,14 +174,18 @@ def parse_literal_token(token: str) -> str:
 def encode_literal_token(text: str) -> str:
     """Encode exact Unicode *text* as a ``la{...}`` token.
 
-    Backslash and ``}`` are escaped; line breaks are rejected because they are
-    forbidden inside literals.
+    Backslash and ``}`` are escaped; line breaks and lone surrogates are
+    rejected so encoded tokens always round-trip as single-line UTF-8 spans.
     """
 
     if not isinstance(text, str):
         raise StructuralError("literal text must be a string")
-    if "\n" in text or "\r" in text:
+    if _has_line_break(text):
         raise StructuralError("line breaks are forbidden inside a foreign literal")
+    if _has_surrogate(text):
+        raise StructuralError(
+            "surrogate code points are not valid UTF-8 literal characters"
+        )
     escaped = text.replace("\\", "\\\\").replace("}", "\\}")
     return "la{" + escaped + "}"
 
@@ -166,17 +198,16 @@ def scan_ref_tag(text: str, start: int = 0) -> tuple[str, str, int]:
     values under the same lexical shape.
     """
 
-    if not isinstance(text, str):
-        raise StructuralError("reference tag must be a string")
-    if start < 0 or start + 3 > len(text) or text[start : start + 3].lower() != "re{":
+    _require_scan_position(text, start)
+    if start + 3 > len(text) or text[start : start + 3].translate(ASCII_UPPER_TO_LOWER) != "re{":
         raise StructuralError("expected a reference tag beginning with 're{'")
     close = text.find("}", start + 3)
     if close == -1:
         raise StructuralError("unterminated reference tag; expected closing '}'")
     tag = text[start + 3 : close]
-    if "\n" in tag or "\r" in tag:
+    if _has_line_break(tag):
         raise StructuralError("line breaks are forbidden inside a reference tag")
-    if not TAG_RE.match(tag):
+    if not TAG_RE.fullmatch(tag):
         raise StructuralError(
             f"invalid reference tag {tag!r}; expected pattern [a-z][a-z0-9-]*"
         )
@@ -188,7 +219,7 @@ def parse_ref_tag(token: str) -> str:
 
     if not isinstance(token, str) or not token:
         raise StructuralError("reference tag must be a non-empty string")
-    if token[:3].lower() != "re{":
+    if token[:3].translate(ASCII_UPPER_TO_LOWER) != "re{":
         raise StructuralError("reference tag must have the form re{<tag>}")
     tag, _raw, end = scan_ref_tag(token, 0)
     if end != len(token):
@@ -201,14 +232,15 @@ def parse_ref_tag(token: str) -> str:
 def parse_footnote_ref_at(text: str, start: int = 0) -> tuple[str, int]:
     """Parse ``[^n-<slug>]`` at *start* and return ``(slug, end_index)``."""
 
+    _require_scan_position(text, start)
     prefix = "[^n-"
-    if not isinstance(text, str) or not text.startswith(prefix, start):
+    if not text.startswith(prefix, start):
         raise StructuralError("expected a name footnote reference [^n-<slug>]")
     close = text.find("]", start + len(prefix))
     if close == -1:
         raise StructuralError("unterminated name footnote reference")
     slug = text[start + len(prefix) : close]
-    if "\n" in slug or "\r" in slug or not FOOTNOTE_SLUG_RE.match(slug):
+    if _has_line_break(slug) or not FOOTNOTE_SLUG_RE.fullmatch(slug):
         raise StructuralError(f"invalid name footnote slug {slug!r}")
     return slug, close + 1
 
@@ -224,31 +256,48 @@ class NameMapping:
     transliteration: str = "unspec"
 
     def __post_init__(self) -> None:
-        if not isinstance(self.original, str) or not self.original:
-            raise StructuralError("name mapping 'original' must be a non-empty string")
+        if (
+            not isinstance(self.original, str)
+            or not self.original.strip()
+            or _has_line_break(self.original)
+            or _has_surrogate(self.original)
+        ):
+            raise StructuralError(
+                "name mapping 'original' must be a non-empty UTF-8 string "
+                "without line breaks or lone surrogates"
+            )
         if not isinstance(self.script, str) or (
-            self.script != "unspec" and not SCRIPT_RE.match(self.script)
+            self.script != "unspec" and not SCRIPT_RE.fullmatch(self.script)
         ):
             raise StructuralError(
                 "name mapping 'script' must be 'unspec' or an ISO 15924 code"
             )
-        if self.entity_type not in ENTITY_TYPE_VALUES:
+        if not isinstance(self.entity_type, str) or self.entity_type not in ENTITY_TYPE_VALUES:
             raise StructuralError(
                 "name mapping 'type' must be person, place, organization, other, or unspec"
             )
-        if self.gender not in GENDER_VALUES:
+        if not isinstance(self.gender, str) or self.gender not in GENDER_VALUES:
             raise StructuralError(
                 "name mapping 'gender' must be feminine, masculine, neuter, or unspec"
             )
-        if not isinstance(self.transliteration, str) or not self.transliteration:
+        if (
+            not isinstance(self.transliteration, str)
+            or not self.transliteration
+            or _has_line_break(self.transliteration)
+            or _has_surrogate(self.transliteration)
+        ):
             raise StructuralError(
                 "name mapping 'transliteration' must be 'unspec' or a scheme name"
             )
 
     @classmethod
-    def from_fields(cls, fields: Mapping[str, Any]) -> "NameMapping":
+    def from_fields(
+        cls, fields: Mapping[str, Any], *, strip: bool = True
+    ) -> "NameMapping":
         if not isinstance(fields, Mapping):
             raise StructuralError("name mapping fields must be an object")
+        if any(not isinstance(key, str) for key in fields):
+            raise StructuralError("name mapping field names must be strings")
         unknown = set(fields) - MAPPING_FIELDS
         if unknown:
             raise StructuralError(
@@ -262,7 +311,7 @@ class NameMapping:
                 value = fields[key]
                 if not isinstance(value, str):
                     raise StructuralError(f"name mapping {key!r} must be a string")
-                values[key] = value.strip()
+                values[key] = value.strip() if strip else value
         return cls(
             original=values["original"],
             script=values.get("script", "unspec"),
@@ -277,7 +326,10 @@ def parse_name_footnote_definition(line: str) -> tuple[str, NameMapping]:
 
     if not isinstance(line, str):
         raise StructuralError("footnote definition must be a string")
-    stripped = line.strip()
+    without_trailing_eol = line.rstrip("\r\n")
+    if _has_line_break(without_trailing_eol):
+        raise StructuralError("name footnote definition must be a single line")
+    stripped = without_trailing_eol.strip()
     prefix = "[^n-"
     if not stripped.startswith(prefix):
         raise StructuralError("name footnote definition must start with [^n-<slug>]:")
@@ -285,7 +337,7 @@ def parse_name_footnote_definition(line: str) -> tuple[str, NameMapping]:
     if close == -1:
         raise StructuralError("name footnote definition is missing closing ']'")
     slug = stripped[len(prefix) : close]
-    if not FOOTNOTE_SLUG_RE.match(slug):
+    if not FOOTNOTE_SLUG_RE.fullmatch(slug):
         raise StructuralError(f"invalid name footnote slug {slug!r}")
     if close + 1 >= len(stripped) or stripped[close + 1] != ":":
         raise StructuralError("name footnote definition must be followed by ':'")
@@ -315,7 +367,14 @@ def parse_name_footnote_definitions(
 ) -> dict[str, NameMapping]:
     """Parse a block of name footnote definition lines keyed by slug."""
 
-    lines = lines_or_text.splitlines() if isinstance(lines_or_text, str) else lines_or_text
+    if isinstance(lines_or_text, str):
+        lines: Iterable[str] = lines_or_text.splitlines()
+    elif isinstance(lines_or_text, Iterable):
+        lines = lines_or_text
+    else:
+        raise StructuralError(
+            "footnote definitions must be a string or an iterable of lines"
+        )
     definitions: dict[str, NameMapping] = {}
     for line in lines:
         if isinstance(line, str) and not line.strip():
@@ -328,9 +387,13 @@ def parse_name_footnote_definitions(
 
 
 def parse_entity_table(
-    table: Mapping[str, Mapping[str, Any]],
+    table: Mapping[str, Mapping[str, Any] | NameMapping],
 ) -> dict[str, NameMapping]:
-    """Parse an envelope-style entity table keyed by name surface."""
+    """Parse an envelope-style entity table keyed by name surface.
+
+    Structured JSON values are validated verbatim (not whitespace-trimmed) so
+    exact ``original`` spellings are preserved.
+    """
 
     if not isinstance(table, Mapping):
         raise StructuralError("entity table must be a mapping")
@@ -342,7 +405,7 @@ def parse_entity_table(
         if isinstance(fields, NameMapping):
             result[surface] = fields
         else:
-            result[surface] = NameMapping.from_fields(fields)
+            result[surface] = NameMapping.from_fields(fields, strip=False)
     return result
 
 
@@ -351,6 +414,7 @@ class ResolvedName:
     surface: str
     mapping: NameMapping
     source: str  # "surface", "footnote", or "envelope"
+    transliteration_source: str | None = None
 
     @property
     def original(self) -> str:
@@ -368,10 +432,56 @@ class ResolvedName:
         }
         if self.mapping.transliteration != "unspec":
             transliteration: dict[str, Any] = {"scheme": self.mapping.transliteration}
-            if self.source in {"footnote", "envelope"}:
-                transliteration["source"] = self.source
+            trans_source = self.transliteration_source or self.source
+            if trans_source in {"footnote", "envelope"}:
+                transliteration["source"] = trans_source
             result["transliteration"] = transliteration
         return result
+
+
+def _merge_name_mappings(
+    footnote: NameMapping, envelope: NameMapping, surface: str
+) -> tuple[NameMapping, str]:
+    """Merge compatible footnote and envelope metadata (spec §4.7, §6.4.3).
+
+    ``original`` must match exactly; ``unspec`` in any other field is compatible
+    with a concrete value from the other source and merges to that value.
+    Returns ``(merged_mapping, transliteration_origin)``.
+    """
+
+    if footnote.original != envelope.original:
+        raise StructuralError(
+            f"footnote and envelope entity table disagree on original spelling "
+            f"for name {surface!r}: {footnote.original!r} vs {envelope.original!r}"
+        )
+
+    def merge_field(label: str, a: str, b: str) -> str:
+        if a != "unspec" and b != "unspec" and a != b:
+            raise StructuralError(
+                f"footnote and envelope entity table disagree on {label!r} "
+                f"for name {surface!r}: {a!r} vs {b!r}"
+            )
+        return a if a != "unspec" else b
+
+    script = merge_field("script", footnote.script, envelope.script)
+    entity_type = merge_field("type", footnote.entity_type, envelope.entity_type)
+    gender = merge_field("gender", footnote.gender, envelope.gender)
+    transliteration = merge_field(
+        "transliteration", footnote.transliteration, envelope.transliteration
+    )
+    trans_origin = (
+        "footnote" if footnote.transliteration != "unspec" else "envelope"
+    )
+    return (
+        NameMapping(
+            original=footnote.original,
+            script=script,
+            entity_type=entity_type,
+            gender=gender,
+            transliteration=transliteration,
+        ),
+        trans_origin,
+    )
 
 
 def resolve_name(
@@ -385,49 +495,59 @@ def resolve_name(
 
     A footnote mapping is selected by *footnote_slug*; an envelope entity-table
     mapping is keyed by *surface*. If both mechanisms define the same surface,
-    their fields must agree exactly (spec §4.7) or a ``StructuralError`` is
-    raised. With no mapping, the surface is its own original spelling.
+    their fields must agree (``original`` identical, ``unspec`` compatible with
+    any concrete value) or a ``StructuralError`` is raised. With no mapping, the
+    surface is its own original spelling.
     """
 
     parse_name_token(surface)
+    if footnote_slug is not None and (
+        not isinstance(footnote_slug, str) or not FOOTNOTE_SLUG_RE.fullmatch(footnote_slug)
+    ):
+        raise StructuralError(f"invalid footnote slug {footnote_slug!r}")
     if footnote_definitions is not None:
+        if not isinstance(footnote_definitions, Mapping):
+            raise StructuralError("footnote_definitions must be a mapping")
         for slug, mapping in footnote_definitions.items():
-            if not isinstance(slug, str) or not isinstance(mapping, NameMapping):
+            if (
+                not isinstance(slug, str)
+                or not FOOTNOTE_SLUG_RE.fullmatch(slug)
+                or not isinstance(mapping, NameMapping)
+            ):
                 raise StructuralError(
-                    "footnote_definitions must map slugs to NameMapping values"
+                    "footnote_definitions must map valid slugs to NameMapping values"
                 )
 
-    parsed_entity_table: dict[str, NameMapping] | None
-    if entity_table is None:
-        parsed_entity_table = None
-    elif all(isinstance(value, NameMapping) for value in entity_table.values()):
-        parsed_entity_table = dict(entity_table)  # type: ignore[arg-type]
-    else:
-        parsed_entity_table = parse_entity_table(entity_table)  # type: ignore[arg-type]
+    parsed_entity_table = (
+        parse_entity_table(entity_table) if entity_table is not None else None
+    )
 
-    mapping: NameMapping | None = None
-    source: str | None = None
+    footnote_mapping: NameMapping | None = None
     if footnote_slug is not None:
         if footnote_definitions is None or footnote_slug not in footnote_definitions:
             raise StructuralError(
                 f"missing footnote definition for attached slug {footnote_slug!r}"
             )
-        mapping = footnote_definitions[footnote_slug]
-        source = "footnote"
+        footnote_mapping = footnote_definitions[footnote_slug]
 
+    envelope_mapping: NameMapping | None = None
     if parsed_entity_table is not None and surface in parsed_entity_table:
         envelope_mapping = parsed_entity_table[surface]
-        if mapping is not None and mapping != envelope_mapping:
-            raise StructuralError(
-                f"footnote and envelope entity table disagree for name {surface!r}"
-            )
-        if mapping is None:
-            mapping = envelope_mapping
-            source = "envelope"
 
-    if mapping is None:
-        mapping = NameMapping(original=surface)
-        source = "surface"
-
-    assert source is not None
-    return ResolvedName(surface=surface, mapping=mapping, source=source)
+    if footnote_mapping is not None and envelope_mapping is not None:
+        merged, trans_origin = _merge_name_mappings(
+            footnote_mapping, envelope_mapping, surface
+        )
+        return ResolvedName(
+            surface=surface,
+            mapping=merged,
+            source="footnote",
+            transliteration_source=trans_origin,
+        )
+    if footnote_mapping is not None:
+        return ResolvedName(surface=surface, mapping=footnote_mapping, source="footnote")
+    if envelope_mapping is not None:
+        return ResolvedName(surface=surface, mapping=envelope_mapping, source="envelope")
+    return ResolvedName(
+        surface=surface, mapping=NameMapping(original=surface), source="surface"
+    )

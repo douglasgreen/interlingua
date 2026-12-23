@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "interlingua"
 version = "0.1.0"
 description = "Reference implementation for the Interlingua engineered language (working name)"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "CC0-1.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["lark>=1.1"]
 
@@ -16,3 +17,6 @@ solvers = ["z3-solver>=4.12"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+interlingua = ["data/**/*.json", "data/**/*.lark", "data/**/*.md"]

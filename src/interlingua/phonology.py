@@ -22,7 +22,8 @@ SINGLE_CONSONANTS = "bdfghjklmnprstvwyz"
 SINGLE_CONSONANT_SET = frozenset(SINGLE_CONSONANTS)
 DIGRAPHS = ("ch", "sh", "zh", "ts")
 DIGRAPH_SET = frozenset(DIGRAPHS)
-ONSETS = tuple(SINGLE_CONSONANTS) + DIGRAPHS
+# Longest spellings first so prefix consumers see digraphs before their first letter.
+ONSETS = DIGRAPHS + tuple(SINGLE_CONSONANTS)
 ONSET_SET = SINGLE_CONSONANT_SET | DIGRAPH_SET
 
 # Explicit phoneme table, including the normative y/j mapping and digraphs.
@@ -193,8 +194,8 @@ def stress_index_from_count(count: int) -> int:
     word is stressed on its penultimate syllable.
     """
 
-    if count < 1:
-        raise PhonologyError("cannot assign stress to an empty token")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise PhonologyError("syllable count for stress must be a positive integer")
     return 0 if count == 1 else count - 2
 
 

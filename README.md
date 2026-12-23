@@ -27,6 +27,72 @@ Phases 0–3 complete (2026-12-23). The resolved design decisions are in [docs/p
 
 **Working name:** "Interlingua" is a placeholder. It collides with the 1951 IALA Interlingua (ISO 639-1 `ia`) and creates unwanted model priors. The project will be renamed and checked for package and naming collisions before any public release.
 
+## Installation
+
+Requires Python 3.11+ and `lark>=1.1` (the only required runtime dependency). Do **not**
+publish packages under the working name `interlingua` (see the rename gate above); install
+for local development or internal evaluation only.
+
+```bash
+# Editable development install from a source checkout
+python3 -m pip install -e .
+
+# Non-editable install / wheel build also works: grammar, lexicon data, and the
+# AST schema are bundled into the wheel under interlingua/data/.
+python3 -m pip install .
+
+# Optional Z3 integration for solve_with_z3:
+python3 -m pip install -e '.[solvers]'
+```
+
+Note for contributors: canonical grammar and data files live once in `grammar/`,
+`data/lexicon/`, and `docs/spec/v0.1/ast.schema.json`. `setup.py` (a custom `build_py`
+step) and `MANIFEST.in` copy/include them into distributions at build time, and the
+runtime modules prefer the packaged copy inside `interlingua/data/` while falling
+back to the repository checkout paths. Keep those build hooks and repo paths in sync
+if moving data files.
+
+## Quickstart
+
+```python
+from interlingua import Parser, LogicChecker, check_text, export_smtlib, export_prolog
+
+parser = Parser()                      # loads the sample v0.1 lexicon by default
+ast = parser.parse("zo Ana kasatope ju lubiso.")
+
+result = LogicChecker().check(ast)     # non-mutating; returns a CheckResult
+assert result.ok
+checked_ast = result.resolved_ast      # checked deep copy
+
+# Reordered licensed forms produce the identical canonical AST:
+assert parser.parse("bo ju lubiso zo Ana kasatope.") == ast
+
+# One-call parse + check helper:
+assert check_text("no zo Ana kasatope ju lubiso.").ok   # 'no' = explicit unspec modality
+
+# Opt-in external solver exports (require checker pass by default):
+smtlib_script = export_smtlib(ast)     # SMT-LIB 2 (QF_UF)
+prolog_facts = export_prolog(ast)      # Prolog facts
+
+# Optional Z3 invocation (only when z3-solver is installed; otherwise raises SolverUnavailableError):
+from interlingua import solve_with_z3, z3_available
+if z3_available():
+    outcome = solve_with_z3(ast)       # "sat" | "unsat" | "unknown"
+```
+
+See [docs/logic.md](docs/logic.md) for checker diagnostics, reference/tag semantics,
+solver export details, and bounded limitations.
+
+## Running tests
+
+Tests use Python's standard `unittest` framework and do not require any third-party
+test runner (Z3-dependent tests run when `z3-solver` is installed and skip cleanly
+otherwise):
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -t . -q
+```
+
 ## License
 
 CC0 1.0 Universal. See [LICENSE](LICENSE).

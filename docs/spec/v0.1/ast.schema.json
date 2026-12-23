@@ -355,8 +355,7 @@
     "group_member": {
       "oneOf": [
         { "$ref": "#/$defs/argument" },
-        { "$ref": "#/$defs/sentence" },
-        { "$ref": "#/$defs/proposition" }
+        { "$ref": "#/$defs/sentence" }
       ]
     },
     "proposition": {

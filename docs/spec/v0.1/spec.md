@@ -14,7 +14,7 @@ The key words **MUST**, **MUST NOT**, **SHOULD**, and **MAY** are normative. A *
 ASCII word built from the phonology in §2; structural name and literal spans (§4.7) may contain
 UTF-8. Concrete content roots used in examples (`kasa`, `lubi`, `molu`, `nela`, `sala`, `tala`,
 `bela`, `hala`) are **illustrative and non-normative**; they do not reserve lexicon entries.
-Affix forms, particle forms, syntax, the closed grammatical-root set (§3.5), and the AST contract
+Affix forms, particle forms, syntax, the closed grammatical-root set (§3.3), and the AST contract
 are normative for this version.
 
 This revision resolves the specification choices in `docs/plan.md` §10.2 that are needed through
@@ -74,8 +74,8 @@ Let:
 
 All native tokens are sequences of syllables:
 
-- **Free particle:** exactly one syllable `S` from the closed particle inventory (§4.1, §4.3,
-  §4.5). A standalone one-syllable native token is always a particle.
+- **Free particle:** exactly one syllable `S` from the closed particle inventory (§4.1–§4.5,
+  §4.7). A standalone one-syllable native token is always a particle.
 - **Bound suffix:** exactly one syllable `S` from the closed suffix inventory (§3.2). Suffixes are
   never written as separate words.
 - **Root:** one to three syllables `S+`, with the final syllable **not** equal to any bound suffix
@@ -131,8 +131,8 @@ Segmentation is deterministic:
 3. Strip the maximal suffix sequence from the right while each final syllable is in the closed
    bound-suffix inventory. The remaining syllables are the root. By §2.2 the root's final syllable
    is not a suffix, so this boundary is unique.
-4. Validate the stripped suffix sequence against the fixed slot order and the derivation type
-   rules in §3.3.
+4. Validate the stripped suffix sequence against the fixed slot order (§3.1) and then, after
+   root lookup, the derivation type rules in §3.2.
 5. Look up the root in the active lexicon. A root not present, an illegal suffix order/type, or a
    malformed shape is a morphology error.
 
@@ -216,7 +216,11 @@ concepts. They follow ordinary entity morphology (class suffix `-so`, optional n
 | `kave` | `kaveso` | interrogative pronoun ("who/what/which") |
 | `vesa` | `vesaso` | explicitly unspecified entity (`unspec` entity) |
 
-Clusivity (§5) is licensed only on a first-person entity word with the plural suffix `-ni`.
+Clusivity (§4.3, §5) is licensed only on a first-person entity word with the plural suffix `-ni`.
+The reserved pronoun roots above compile to `reference` nodes (preserving `number` and
+`clusivity`). `vesa` (`vesaso`) compiles to an `unspec` node of `category: "entity"` in argument
+positions and MUST NOT carry singular or plural number suffixes (`-na`, `-ni`) in syntax; unmarked
+`vesaso` and explicit `vesasonu` are equivalent and produce the same canonical AST.
 
 ### 3.4 Morphology examples (illustrative roots)
 
@@ -252,7 +256,7 @@ core     := marked-phrase*  [unmarked-subject]  predicate-word  [unmarked-object
 Operator particles are a closed class of monosyllables. Each category MAY occur at most once in a
 clause; repeating a category is a parse error. Their surface order is free, except that the
 sentence interpreter preserves the relative order of `negation` and `modality` in
-`operator_scope` (§4.2, §6).
+`operator_scope` (see **Scope** below and §6.1).
 
 **Clause type** (at most one; unmarked = assertion):
 
@@ -409,10 +413,25 @@ particles). Each category MAY occur at most once.
 - a standalone reference tag `re{<tag>}` (§4.4);
 - a parenthesized coordinated group (§4.5).
 
-Prefix features and attributive modifiers apply only to entity-word heads (including reserved
-pronouns). Names, literals, reference tags, and coordinated groups are bare heads; adding
-prefix features or modifiers to them is a syntax error. Proper names are inherently definite in
-the AST; literal, reference, and group heads carry the features required by their node kinds.
+Prefix features and attributive modifiers apply according to head kind:
+
+- Ordinary (non-pronoun) entity-word heads accept all four prefix features and class-M
+  modifiers. Concrete clusivity (`li`, `lu`) is licensed only on first-person plural `mirasoni`;
+  explicit `unspec` prefix particles (`ru`, `ji`, `ku`, `le`) are accepted anywhere their
+  category slot is syntactically licensed and canonicalize to `"unspec"`.
+- Pronoun heads (`mira`, `selu`, `tavi`, `zalu`, `ziru`, `kave`) compile to `reference` nodes and
+  carry only `number` and `clusivity`. Concrete clusivity (`li`, `lu`) is licensed only on
+  `mirasoni`; `le` (`unspec`) and other explicit-`unspec` prefix particles (`ru`, `ji`, `ku`)
+  canonicalize to the same `reference` AST as the bare pronoun. Non-`unspec` prefix features
+  other than clusivity and all modifiers on pronouns are syntax errors.
+- `vesaso` (`vesa`) is a bare explicit-`unspec` head: non-`unspec` prefix features, singular or
+  plural number suffixes (`vesasona`, `vesasoni`), modifiers, and reference tags on `vesaso`
+  are syntax errors. Explicit-`unspec` prefix particles on `vesa` canonicalize to `vesaso`.
+
+Names, literals, reference tags, and coordinated groups are bare heads; adding prefix features
+or modifiers to them is a syntax error. Proper names are definite referents and carry no
+`definiteness` feature field; literal, reference, and group nodes carry the properties
+required by their node kinds.
 
 **Modifiers.** A modifier word (class M, suffix `-lo`) precedes its head. Multiple modifiers are
 an unordered intersective set: any surface order is accepted, and the canonical AST sorts them
@@ -425,31 +444,54 @@ Example: `ja nelalo lubiso` = "the good book". `nelalo` is M from `nela` ("good"
 - The reserved pronoun roots in §3.3 follow entity morphology: `miraso` (I), `mirasoni` (we),
   `li mirasoni` (we inclusive), `seluso` (you), `taviso` (he/she/it/they), `zaluso` (self),
   `ziruso` (each other), `kaveso` (who/what/which), `vesaso` (unspecified entity).
-- Third-person and reflexive pronouns require resolution by the checker or an explicit tag.
-  `mira` and `selu` are deictic to speaker/addressee; a deictic/unresolved marker MAY be attached
-  explicitly with the special reference annotation `re{deictic}` or `re{unresolved}` immediately
-  after a pronoun phrase. The checker treats an explicit unresolved marker as a recognized
-  explicit-`unspec` outcome, not an error; an untagged dangling or ambiguous reference is an
-  error. The bounded accessibility rule is specified in §6.4: reflexives resolve to the event
-  subject role, reciprocals require a plural subject role, and untagged third-person pronouns
-  resolve only when exactly one number-compatible tagged entity from an earlier clause is
+- Third-person, reflexive, and reciprocal pronouns require resolution by the checker or an
+  explicit tag/marker. `mira` and `selu` are deictic to speaker/addressee. Two special reference
+  annotations MAY follow a pronoun phrase:
+  - `re{deictic}` is licensed ONLY on first- or second-person pronoun phrases and selects
+    deictic resolution explicitly (`{"kind": "deictic", "person": "first"}` or `"second"`).
+    Attaching `re{deictic}` to any other pronoun (or to a non-pronoun head or standalone) is a
+    syntax error.
+  - `re{unresolved}` on a pronoun phrase marks an explicit unresolved reference
+    (`{"kind": "unresolved", "explicit": true}`). The checker treats this as a recognized
+    explicit-`unspec` outcome, not an error. An untagged dangling or ambiguous reference is an
+    error.
+  The bounded accessibility rule is specified in §6.4: reflexives resolve to the event subject
+  role, reciprocals require a plural subject role, and untagged third-person pronouns resolve
+  only when exactly one number-compatible document-tagged entity from an earlier clause is
   accessible.
 - **Reference tags.** A tag has form `re{<tag>}` with `<tag>` matching `[a-z][a-z0-9-]*`, except
-  reserved values `deictic` and `unresolved`. Immediately after an entity-word, name, or literal
-  head, `re{tag}` labels that mention with a document-scoped entity tag. A standalone `re{tag}`
-  is a reference NP resolving to the unique entity carrying that tag. A tag is bound at most once
-  per document; later occurrences with a head are checked as coreferential mentions of the same
-  entity, not new bindings. Missing, duplicate-ambiguous, or cyclic tag resolution is a checker
-  error.
+  reserved values `deictic` and `unresolved`. Immediately after a non-pronoun entity-word, name,
+  or literal head, a non-reserved `re{tag}` labels that mention with a document-scoped tag.
+  Immediately after a pronoun phrase, a non-reserved `re{tag}` resolves that pronoun to the
+  entity bound to `<tag>` (`resolution: {"kind": "tag", "tag": ...}`). A standalone `re{tag}`
+  is a reference NP resolving to the entity carrying that tag (reserved values `deictic` and
+  `unresolved` are forbidden on standalone `re{...}` and on non-pronoun heads). A tag is bound
+  at most once per document; later occurrences with a head are coreferential mentions of the
+  same entity, not new bindings. Missing bindings, ambiguous bindings, and cycles are errors.
+  **Tag agreement rules.** Mentions sharing a tag must agree on concrete attributes:
+  `literal` mentions must match in `text`, and a `literal` cannot share a tag with a `name` or
+  `entity` mention; `name` mentions must match in `original` and must not disagree concretely on
+  `script`, `entity_type`, `gender`, or `transliteration.scheme`; `entity` mentions must match
+  in `head` root/derivations and must not disagree concretely on `number`, `countability`, or
+  `gender`; `name` + `entity` mentions must not disagree concretely on `gender`. `definiteness`
+  and `quantifier` are mention-level properties and MAY differ across coreferential mentions
+  (for example, an indefinite introduction followed by a definite mention). `"unspec"` never
+  conflicts with a concrete value.
 - **Quantifier scope.** Quantifiers have a deterministic scope order independent of surface
-  reordering: core subject > core object > obliques in the canonical rank order
-  `recipient > instrument > location > time > cause > purpose > comitative > source > goal >
-  manner`. A quantifier at a higher rank scopes over lower ranks. Optional roles absent or
-  `unspec` do not affect scope.
-- **Content questions.** A content question uses the clause-type particle `si` and places a
-  role-marked phrase with head `kaveso` (e.g., `si bo kaveso zo Ana kasatope` — "What did Ana
-  write?"). A polar question uses `su` with no `kaveso`. `kaveso` outside a `si` clause is an
-  error.
+  reordering: core `subject_role` first, core `object_role` second, then the frame's remaining
+  roles in the canonical role order `agent > patient > theme > recipient > experiencer >
+  instrument > location > time > cause > purpose > comitative > source > goal > manner`,
+  omitting the two core roles. A predicate frame's `role_rank` MUST equal this exact list.
+  A quantifier at a higher rank scopes over lower ranks. Optional roles absent or `unspec` do
+  not affect scope.
+- **Content questions.** A content question uses the clause-type particle `si` and contains
+  exactly one `kaveso`, which MUST head a role-marked argument phrase directly (e.g.,
+  `si bo kaveso zo Ana kasatope` — "What did Ana write?"). `kaveso` in an unmarked subject or
+  object slot, nested inside an NP coordination group, or occurring zero or multiple times is
+  a syntax error. `kaveso` is a question variable with an `unresolved` resolution; it cannot
+  take `re{deictic}` or a document tag `re{<tag>}` (plain `kaveso` and `kaveso re{unresolved}`
+  are permitted). A polar question uses `su` with no `kaveso`. `kaveso` outside a `si` clause
+  is an error.
 
 ### 4.5 Coordination
 
@@ -459,8 +501,14 @@ Logical connectives are infix free particles:
 - `ze` = disjunction ("or").
 
 `za` binds tighter than `ze`; both are left-associative. Parentheses `(` `)` group constituents
-of a coordination. Coordination is licensed for complete clauses and for unmarked NPs (an NP
-group may appear in any unmarked or role-marked argument slot). The canonical AST represents
+of a coordination and MUST directly enclose a `za` or `ze` coordination at that level (bare
+`(A)` and redundant wrappers such as `((A za B))` are syntax errors). Coordination is licensed
+for complete clauses and for unmarked NPs (an NP group may appear in any unmarked or role-marked
+argument slot except manner, which requires an adjunct word). `vesaso` (`unspec` of
+`category: "entity"`) MAY appear inside NP coordination; absent-role placeholders (`unspec`
+with `category: "role"`) are slot markers only and are not NP group members. NP groups contain
+only argument nodes (never `sentence` or `proposition` clause nodes); clause groups contain only
+clause/group nodes. The canonical AST represents
 coordination as a `group` node with `operator` `"conjunction"` or `"disjunction"` and an ordered
 `members` array; adjacent groups with the same operator are flattened into one n-ary group in
 surface order. Coordination does not license reordering of its members.
@@ -589,7 +637,8 @@ JSON document:
 - **`literal`**: unique `id`; `text` (decoded exact Unicode); `language` (`"unspec"` in v0.1); optional `tag`.
 - **`reference`**: unique `id`; `source` (`pronoun` with pronoun kind or `tag` with tag value);
   `number`; `clusivity`; `resolution` object with `kind`:
-  - `antecedent` + `target` (entity node id),
+  - `antecedent` + `target` (referent node id: an `entity`, `name`, `literal`, `reference`, or
+    `group` node — never an `unspec`, `time`, `quantity`, `proposition`, or clause node),
   - `deictic` + `person` (`first`/`second`),
   - `tag` + `tag`,
   - `unresolved` + `explicit` boolean (`true` only for an explicit `re{unresolved}` marker or
@@ -601,8 +650,10 @@ JSON document:
   (canonical numeric string or `"unspec"`); optional `upper` for ranges; `unit` (string or
   `"unspec"`).
 - **`proposition`**: unique `id` plus the same clause fields as `sentence`; used when a clause is
-  embedded as an argument. (v0.1 grammar does not yet license embedded subclauses; the node type
-  exists in the schema for Phase 2/3 extensions.)
+  embedded as an argument. (The v0.1 surface grammar does not license embedded subclauses;
+  `proposition` nodes exist in the schema for envelope/tooling-constructed ASTs and future
+  grammar extensions. A `proposition` MAY appear directly in a role slot or in a clause
+  coordination group, never inside an NP coordination group.)
 - **`group`**: unique `id`; `operator` (`conjunction`, `disjunction`); `members` (ordered array
   of argument/clause nodes, at least two).
 - **`unspec`**: unique `id`; `category` (`entity`, `role`, `value`, `reference`, `time`,
@@ -630,7 +681,9 @@ All node ids are unique within the document and stable across recompilation.
 
 ### 6.3 Example
 
-[`example.ast.json`](example.ast.json) shows the AST for:
+[`example.ast.json`](example.ast.json) shows the AST for the input below when parsed with
+`document_id="spec-example-1"` (omitting the optional `document_id` field otherwise produces
+the identical AST):
 
 ```
 zo Ana kasatope ju lubiso.
@@ -641,14 +694,22 @@ zo Ana kasatope ju lubiso.
 A canonical AST MUST pass the bounded logic checker before translation
 rendering. The checker is deterministic and does not mutate its input; on
 success it yields a checked copy with auto-resolved reference resolutions
-filled in as `antecedent` targets. It MUST enforce:
+filled in as `antecedent` targets and interrogative question variables marked
+as checker-recognized explicit `unresolved` markers (`explicit: true`). On
+success, no `reference` in the checked copy retains `unresolved` with
+`explicit: false`. It MUST enforce:
 
-1. **Schema and canonical structure.** AST schema validation; document-wide
+1. **Schema and canonical structure.** AST schema validation (using ECMA-262
+   non-multiline `$` end semantics and JSON value equality); document-wide
    unique node ids; canonical modifier sorting/deduplication; flattened n-ary
    coordination groups; clause-only top-level coordination and argument-only NP
-   coordination; valid lexicon version; existence and kind of antecedent
-   targets, time anchors, discourse-relation sentence units, and assumption
-   sentence scopes; no cyclic antecedent reference chains.
+   coordination; valid lexicon version (equal to the active lexicon version or
+   `"unspec"`); valid antecedent targets (must exist and be `entity`, `name`,
+   `literal`, `reference`, or `group` nodes); time `anchor` targets (must exist
+   and reference a different `time` or `event` node, never the time node itself);
+   discourse-relation `source`/`target` and assumption `scope` targets (must be
+   existing `sentence` node ids, not `proposition` or group ids; discourse
+   `source` and `target` must differ); no cyclic antecedent reference chains.
 2. **Lexemes and valency.** Predicate roots have predicate frames; lexeme
    derivation chains type-check left-to-right and end in class `P` (event
    predicate), `E` (entity head), `M` (modifier), or `A` (manner adjunct);
@@ -659,38 +720,61 @@ filled in as `antecedent` targets. It MUST enforce:
    (or an absent-role `unspec` slot), and adjunct-class heads forbidden in
    non-manner roles. Reserved grammatical roots MUST NOT appear as entity-node
    heads. Clusivity is non-`unspec` only on first-person plural references.
-3. **References and tags.** First/second person are deictic; explicit
-   `re{unresolved}` is accepted as an explicit-`unspec` outcome. Reflexives
-   resolve to the current event's subject-role argument (unless that argument
-   is an `unspec` slot); reciprocals require a plural subject-role argument
-   (plural entity/reference or multi-member group). Untagged third-person
-   pronouns resolve only when exactly one number-compatible document-tagged
-   entity from an earlier clause is accessible; zero candidates are dangling
-   errors and multiple candidates are ambiguous errors. Tags bind at the first
-   tagged `entity`/`name`/`literal` head mention in document order and are
-   document-scoped; later tied mentions are coreferential, and all concrete
-   attributes of the same tag must agree (`unspec` is compatible with any
-   concrete value). `re{tag}` references require a binding; missing bindings,
-   duplicate/ambiguous conflicts, invalid targets, and cycles fail.
-   `kaveso` is permitted only as exactly one unresolved question variable in a
-   `content_question`.
+   `unspec` nodes in argument positions have category `role` (absent optional
+   slot only) or `entity` (explicit `vesaso` argument, also permitted inside NP
+   groups); other `unspec` categories are rejected in argument slots.
+3. **References and tags.** First/second person resolutions must be `deictic`
+   with the matching person, a bound `tag`, or `unresolved` with `explicit:
+   true`; `antecedent` resolution on first/second person is rejected. Explicit
+   `re{unresolved}` (`unresolved` with `explicit: true`) is accepted on any
+   non-interrogative pronoun as an explicit-`unspec` outcome. Reflexives resolve
+   to the current event's subject-role argument when it is a valid referential
+   antecedent target (otherwise `dangling_reference`); reciprocals resolve to a
+   plural, referential subject-role argument (plural entity/reference or
+   multi-member group). Explicitly supplied `antecedent` resolutions are
+   validated by the same pronoun constraints: reflexive target MUST be the
+   subject-role argument, reciprocal target MUST be the plural subject-role
+   argument, and third-person antecedent target MUST be number-compatible.
+   Untagged third-person pronouns resolve only when exactly one number-compatible
+   document-tagged entity from an earlier clause is accessible; zero candidates
+   are dangling errors and multiple candidates (distinct tag bindings) are
+   ambiguous errors. Tags bind at the first tagged `entity`/`name`/`literal` head
+   mention in document order and are document-scoped; later tied mentions are
+   coreferential, and tag agreement follows §4.4 (violations report
+   `tag_conflict`). `re{tag}` references (`source.kind == "tag"`) require a
+   document-scoped tag binding and `resolution` of `kind: "tag"` with the same
+   tag. Invalid targets and antecedent cycles fail. `kaveso` is permitted only
+   as exactly one `unresolved` question variable in a `content_question`; the
+   checker records it as `{"kind": "unresolved", "explicit": true}` in
+   `resolved_ast`.
 4. **Scope and polarity.** `operator_scope` contains `"negation"` iff polarity
    is `"negative"` and `"modality"` iff modality is not `"unspec"`, preserving
-   the semantic outer-to-inner order. Quantifier scope order is the
-   deterministic AST role rank of §4.4, independent of surface reordering.
+   the semantic outer-to-inner order. Explicit-`unspec` particles (`no`, `ha`,
+   `yu`, etc.) canonicalize to `"unspec"` values and do not add entries to
+   `operator_scope`. Quantifier scope order is the deterministic AST role rank
+   of §4.4, independent of surface reordering.
 5. **Document-local contradictions.** Asserted clauses (top-level assertion
    sentence units and members of asserted conjunctions; not questions,
    commands, or disjunction members) are compared by event signature
    (predicate root/derivations, all role argument signatures, tense, aspect).
-   Two asserted clauses with complementary operator formulas under classical
-   negation and modal duality (`¬◇P ≡ □¬P`), or both asserting `□P` and `□¬P`
-   under the bounded serial reading, are contradictions. Concrete
-   disagreements between mentions of the same tag are also contradictions.
-   Open-world inference is not checked.
+   Reference arguments that resolve via `antecedent` or `tag` to an entity/name/
+   literal share that target's argument signature (references are unwrapped).
+   Explicitly unresolved references (`unresolved` resolution) and distinct
+   non-`role` `unspec` nodes such as `vesaso` have per-occurrence identity and
+   are NOT assumed coreferential with one another; absent optional `category:
+   "role"` slots have a shared per-role placeholder signature so omitted
+   optional roles do not mask contradictions. Two asserted clauses with
+   complementary operator formulas under classical negation and modal duality
+   (`¬◇P ≡ □¬P`), or both asserting `□P` and `□¬P` under the bounded serial
+   reading, are contradictions. Concrete tag agreement violations (§4.4) are
+   also rejected. Open-world inference is not checked.
 6. **`unspec` preservation.** Missing or `null` optional fields are schema
    errors, never silently defaulted. Checked output MUST preserve every
-   `"unspec"` value and `unspec` node unchanged; only auto-resolved reference
-   resolutions are filled in.
+   `"unspec"` string value and every `unspec` node unchanged; reference
+   `resolution` updates (auto-resolution and `kaveso` marker flagging) leave
+   all `unspec` values and nodes untouched. Inputs exceeding validator nesting
+   limits or containing cyclic Python object graphs return a clean schema
+   diagnostic rather than raising `RecursionError`.
 
 Implementation diagnostic codes and details are documented in
 [`../../logic.md`](../../logic.md).
@@ -702,18 +786,32 @@ implementation defines deterministic text adapters for:
 
 - **SMT-LIB 2 (`QF_UF`).** Uninterpreted `Arg` sort; predicate declarations per
   predicate lexeme with frame role-rank arity; explicit argument constants
-  keyed by canonical semantic identity/tag/reference resolution; Boolean
-  `possible` and `necessary` uninterpreted predicates wrapping formulas per
-  `operator_scope`; assertions only for asserted clauses; `(check-sat)`.
+  keyed by canonical semantic identity/tag/reference resolution (distinct
+  `vesaso` mentions and unresolved references map to distinct constants, while
+  absent `category: "role"` slots share an explicit placeholder constant);
+  Boolean `possible` and `necessary` uninterpreted functions wrapping formulas
+  per `operator_scope`; assertions only for asserted clauses. Asserted
+  conjunctions assert all their asserted members even if a sibling question or
+  command is omitted; disjunctions containing non-assertions are skipped so
+  disjunctive truth conditions are not changed, with a comment recording each
+  skipped item. Scripts end with `(check-sat)`. Optional domain `extra_assertions`
+  (SMT-LIB expressions, each wrapped in `(assert ...)`) are emitted before
+  `(check-sat)` and parsed in the same symbol context. Comment metadata escapes
+  line breaks and non-ASCII characters.
 - **Prolog facts.** `arg/2`, `predicate/2`, `event/5`, and `asserted/2` facts
   with `event/2`, `not/1`, `possible/1`, `necessary/1`, `and/1`, and `or/1`
-  formula terms.
+  formula terms, following the same asserted-conjunction/disjunction rules.
 
-By default exporters require the bounded checker to pass; `unspec` values and
-`unspec` nodes remain explicit in exported output and are never defaulted.
-Optional Z3 invocation is provided when the optional `z3-solver` dependency is
-installed; otherwise it fails with a solver-unavailable error. External domain
-rules and results remain separate from the core AST and checker status.
+By default exporters require the bounded checker to pass (`check=True`);
+`unspec` values and `unspec` nodes remain explicit in exported output and are
+never defaulted. Optional Z3 invocation (`solve_with_z3`) is provided when the
+optional `z3-solver` dependency is installed; otherwise it fails with a
+solver-unavailable error. `possible` and `necessary` are exported as
+unconstrained uninterpreted functions, so modal duality or seriality reasoning
+in Z3 requires the caller to supply domain modal axioms via `extra_assertions`
+(and with `check=True` and no `extra_assertions`, Z3 returns `sat` for every
+checker-passing export). External domain rules and results remain separate
+from the core AST and checker status.
 
 ## 7. Document Layer (v0.1 outline)
 

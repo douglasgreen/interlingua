@@ -121,5 +121,22 @@ class PhonologyConformanceTests(unittest.TestCase):
         self.assertEqual(split_syllables("tsuwa"), ["tsu", "wa"])
 
 
+class PhonologyRegressionTests(unittest.TestCase):
+    def test_stress_index_from_count_rejects_non_integers_and_nonpositive(self) -> None:
+        from interlingua.phonology import stress_index_from_count
+
+        self.assertEqual(stress_index_from_count(1), 0)
+        self.assertEqual(stress_index_from_count(5), 3)
+        for bad in (0, -1, 1.5, 2.5, True, False, "2", None):
+            with self.subTest(bad=bad):
+                with self.assertRaises(PhonologyError):
+                    stress_index_from_count(bad)
+
+    def test_onsets_order_digraphs_before_single_letters(self) -> None:
+        from interlingua.phonology import DIGRAPH_SET, ONSETS
+
+        self.assertEqual(set(ONSETS[:4]), set(DIGRAPH_SET))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,7 @@ from typing import Any, Iterable, Mapping
 
 from .ast import validate_ast
 from .errors import (
+    ASTValidationError,
     LogicError,
     SolverExportError,
     SolverUnavailableError,
@@ -34,14 +35,20 @@ def _walk_typed_nodes(
     value: Any,
     path: str = "$",
 ) -> Iterable[tuple[str, dict[str, Any]]]:
-    if isinstance(value, dict):
-        if isinstance(value.get("node_type"), str):
-            yield path, value
-        for key, item in value.items():
-            yield from _walk_typed_nodes(item, f"{path}.{key}")
-    elif isinstance(value, list):
-        for index, item in enumerate(value):
-            yield from _walk_typed_nodes(item, f"{path}[{index}]")
+    stack: list[tuple[str, Any]] = [(path, value)]
+    while stack:
+        current_path, item = stack.pop()
+        if isinstance(item, dict):
+            if isinstance(item.get("node_type"), str):
+                yield current_path, item
+            children = [
+                (f"{current_path}.{key}", child) for key, child in item.items()
+            ]
+            for child_path, child in reversed(children):
+                stack.append((child_path, child))
+        elif isinstance(item, list):
+            for index in range(len(item) - 1, -1, -1):
+                stack.append((f"{current_path}[{index}]", item[index]))
 
 
 def _index_by_id(ast: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -73,15 +80,19 @@ def _prepare_export(
     if check:
         result = checker.check(ast)
         result.raise_for_errors()
-        assert result.resolved_ast is not None
+        if result.resolved_ast is None:  # pragma: no cover - guaranteed by raise_for_errors
+            raise LogicError("logic checker did not produce a resolved AST")
         return result.resolved_ast, checker.lexicon
     try:
         validate_ast(ast)
-    except Exception as exc:
+    except (ASTValidationError, RecursionError) as exc:
         raise LogicError(f"AST failed schema validation: {exc}") from exc
     if not isinstance(ast, dict):
         raise LogicError("AST must be a JSON object")
-    return copy.deepcopy(ast), checker.lexicon
+    try:
+        return copy.deepcopy(ast), checker.lexicon
+    except RecursionError as exc:
+        raise SolverExportError("AST nesting exceeds solver export copy limit") from exc
 
 
 def _event_frame(
@@ -108,9 +119,15 @@ def _predicate_symbol(event: Mapping[str, Any]) -> str:
     root = str(predicate.get("root", "unknown"))
     derivations = predicate.get("derivations", [])
     symbol = f"pred_{root}"
-    if derivations:
+    if isinstance(derivations, list) and derivations:
         symbol += "_" + "_".join(str(item) for item in derivations)
-    return _sanitize_identifier(symbol)
+    cleaned = re.sub(r"[^A-Za-z0-9_]", "_", symbol)
+    if not cleaned or cleaned[0].isdigit():
+        cleaned = "x_" + cleaned
+    if len(cleaned) > 48:
+        digest = hashlib.sha256(symbol.encode("utf-8")).hexdigest()[:10]
+        cleaned = cleaned[:37] + "_" + digest
+    return cleaned
 
 
 def _sanitize_identifier(value: str, *, max_length: int = 48) -> str:
@@ -137,25 +154,21 @@ class _TermBuilder:
         node: Mapping[str, Any],
         seen: set[str] | None = None,
     ) -> tuple[Any, ...]:
-        if seen is None:
-            seen = set()
-        node_type = node.get("node_type")
-        node_id = node.get("id")
+        local_seen = set(seen) if seen is not None else set()
+        current: Mapping[str, Any] = node
 
-        if node_type in {"entity", "name", "literal"}:
-            tag = node.get("tag")
-            if isinstance(tag, str):
-                return ("tag", tag)
-
-        if node_type == "reference":
-            if node_id in seen:
-                return ("reference-cycle", node_id)
-            next_seen = set(seen)
-            if isinstance(node_id, str):
-                next_seen.add(node_id)
-            resolution = node.get("resolution", {})
+        # Follow reference chains iteratively and unwrap to the target term.
+        while isinstance(current, Mapping) and current.get("node_type") == "reference":
+            current_id = (
+                current.get("id") if isinstance(current.get("id"), str) else None
+            )
+            if current_id is not None:
+                if current_id in local_seen:
+                    return ("reference-cycle", current_id)
+                local_seen.add(current_id)
+            resolution = current.get("resolution", {})
             if not isinstance(resolution, Mapping):
-                return ("reference", resolution)
+                return ("reference", current_id)
             kind = resolution.get("kind")
             if kind == "antecedent":
                 target = resolution.get("target")
@@ -164,9 +177,10 @@ class _TermBuilder:
                     if isinstance(target, str)
                     else None
                 )
-                if target_node is not None:
-                    return self.semantic_key(target_node, next_seen)
-                return ("antecedent", target)
+                if target_node is None:
+                    return ("antecedent", str(target))
+                current = target_node
+                continue
             if kind == "tag":
                 tag = resolution.get("tag")
                 binding = (
@@ -174,37 +188,40 @@ class _TermBuilder:
                     if isinstance(tag, str)
                     else None
                 )
-                if binding is not None:
-                    return self.semantic_key(binding, next_seen)
-                return ("tag", tag)
+                if binding is None:
+                    return ("tag", str(tag))
+                current = binding
+                continue
             if kind == "deictic":
                 return (
                     "deictic",
                     resolution.get("person"),
-                    node.get("number"),
-                    node.get("clusivity"),
+                    current.get("number"),
+                    current.get("clusivity"),
                 )
             if kind == "unresolved":
-                source = node.get("source", {})
-                pronoun = source.get("pronoun") if isinstance(source, Mapping) else None
-                return (
-                    "unresolved",
-                    pronoun,
-                    node.get("number"),
-                    node.get("clusivity"),
-                    resolution.get("explicit"),
-                )
-            return ("reference", kind)
+                # Unresolved references are not forced coreferential with one
+                # another in external solvers.
+                return ("unresolved", current_id)
+            return ("reference", str(kind), current_id)
+
+        node_type = current.get("node_type")
+        node_id = current.get("id") if isinstance(current.get("id"), str) else None
+
+        if node_type in {"entity", "name", "literal"}:
+            tag = current.get("tag")
+            if isinstance(tag, str):
+                return ("tag", tag)
 
         if node_type == "entity":
-            head = node.get("head", {})
-            features = node.get("features", {})
+            head = current.get("head", {})
+            features = current.get("features", {})
             feature_key = ()
             if isinstance(features, Mapping):
                 feature_key = tuple(
-                    (key, features.get(key)) for key in sorted(features)
+                    (str(key), features.get(key)) for key in sorted(features, key=str)
                 )
-            modifiers = node.get("modifiers", [])
+            modifiers = current.get("modifiers", [])
             modifier_key = ()
             if isinstance(modifiers, list):
                 modifier_key = tuple(
@@ -225,7 +242,7 @@ class _TermBuilder:
                 modifier_key,
             )
         if node_type == "name":
-            transliteration = node.get("transliteration")
+            transliteration = current.get("transliteration")
             scheme = (
                 transliteration.get("scheme")
                 if isinstance(transliteration, Mapping)
@@ -233,41 +250,43 @@ class _TermBuilder:
             )
             return (
                 "name",
-                node.get("original"),
-                node.get("script"),
-                node.get("entity_type"),
-                node.get("gender"),
+                current.get("original"),
+                current.get("script"),
+                current.get("entity_type"),
+                current.get("gender"),
                 scheme,
             )
         if node_type == "literal":
-            return ("literal", node.get("text"), node.get("language"))
+            return ("literal", current.get("text"), current.get("language"))
         if node_type == "group":
-            members = node.get("members", [])
+            members = current.get("members", [])
             member_keys = ()
             if isinstance(members, list):
                 member_keys = tuple(
-                    self.semantic_key(member, seen)
+                    self.semantic_key(member, local_seen)
                     for member in members
                     if isinstance(member, Mapping)
                 )
-            return ("group", node.get("operator"), member_keys)
+            return ("group", current.get("operator"), member_keys)
         if node_type == "time":
             return (
                 "time",
-                node.get("kind"),
-                node.get("value"),
-                node.get("unit"),
+                current.get("kind"),
+                current.get("value"),
+                current.get("unit"),
             )
         if node_type == "quantity":
             return (
                 "quantity",
-                node.get("kind"),
-                node.get("value"),
-                node.get("upper"),
-                node.get("unit"),
+                current.get("kind"),
+                current.get("value"),
+                current.get("upper"),
+                current.get("unit"),
             )
         if node_type == "unspec":
-            return ("unspec", node.get("category"), node.get("detail"))
+            if current.get("category") == "role":
+                return ("unspec", "role", current.get("detail"))
+            return ("unspec", current.get("category"), node_id)
         return (str(node_type), node_id)
 
     def term_symbol(
@@ -381,14 +400,26 @@ def _iter_clause_formula_items(
             member_formulas = list(
                 _iter_clause_formula_items(members, render_clause, render_group)
             )
-            if any(formula is None for formula in member_formulas):
-                yield None
-                continue
-            formulas = [formula for formula in member_formulas if formula is not None]
             if operator == "conjunction":
-                yield render_group("and", formulas)
+                # A conjunction asserts each of its asserted members even if a
+                # sibling (such as a question or command) is not asserted.
+                formulas = [formula for formula in member_formulas if formula is not None]
+                if not formulas:
+                    yield None
+                elif len(formulas) == 1:
+                    yield formulas[0]
+                else:
+                    yield render_group("and", formulas)
             elif operator == "disjunction":
-                yield render_group("or", formulas)
+                # Skipping non-asserted disjuncts would change disjunctive
+                # truth conditions, so disjunctions with non-assertions are skipped.
+                if any(formula is None for formula in member_formulas):
+                    yield None
+                else:
+                    formulas = [
+                        formula for formula in member_formulas if formula is not None
+                    ]
+                    yield render_group("or", formulas)
             else:
                 yield None
         else:
@@ -414,8 +445,41 @@ def _clause_ops(clause: Mapping[str, Any]) -> list[str]:
 
 def _export_code(ast: Any, lexicon: Lexicon | None, check: bool):
     resolved, lex = _prepare_export(ast, lexicon, check=check)
-    builder = _collect_terms(resolved, lex)
+    try:
+        builder = _collect_terms(resolved, lex)
+    except RecursionError as exc:
+        raise SolverExportError(
+            "AST nesting depth exceeds solver export recursion limit"
+        ) from exc
     return resolved, lex, builder
+
+
+def _validate_extra_assertions(extra_assertions: Iterable[str]) -> list[str]:
+    if isinstance(extra_assertions, (str, bytes)):
+        raise SolverExportError(
+            "extra_assertions must be an iterable of SMT-LIB expressions, "
+            "not a single string"
+        )
+    cleaned: list[str] = []
+    try:
+        items = list(extra_assertions)
+    except TypeError as exc:
+        raise SolverExportError("extra_assertions must be an iterable") from exc
+    for index, item in enumerate(items):
+        if not isinstance(item, str) or not item.strip():
+            raise SolverExportError(
+                f"extra_assertions[{index}] must be a non-empty SMT-LIB string"
+            )
+        cleaned.append(item.strip())
+    return cleaned
+
+
+def _comment_metadata(resolved: Mapping[str, Any]) -> str:
+    ast_version = json.dumps(str(resolved.get("ast_version")), ensure_ascii=True)
+    lexicon_version = json.dumps(
+        str(resolved.get("lexicon_version")), ensure_ascii=True
+    )
+    return f"AST version {ast_version}; lexicon {lexicon_version}"
 
 
 def export_smtlib(
@@ -423,13 +487,17 @@ def export_smtlib(
     *,
     lexicon: Lexicon | None = None,
     check: bool = True,
+    extra_assertions: Iterable[str] = (),
 ) -> str:
     """Export a checked canonical AST as an SMT-LIB 2 script (QF_UF).
 
     This function is opt-in and has no side effects. With ``check=True``
     (default) the AST must pass the bounded logic checker before export.
+    ``extra_assertions`` supplies optional domain SMT-LIB expressions that are
+    wrapped in ``(assert ...)`` and emitted before ``(check-sat)``.
     """
 
+    extras = _validate_extra_assertions(extra_assertions)
     resolved, _lex, builder = _export_code(ast, lexicon, check)
 
     def render_clause(clause: Mapping[str, Any]) -> str | None:
@@ -465,16 +533,22 @@ def export_smtlib(
         return f"({operator} {' '.join(members)})"
 
     assertions: list[str] = []
-    for formula in _iter_clause_formula_items(
-        resolved.get("sentences", []), render_clause, render_group
+    skipped_comments: list[str] = []
+    for index, formula in enumerate(
+        _iter_clause_formula_items(
+            resolved.get("sentences", []), render_clause, render_group
+        )
     ):
         if formula is not None:
             assertions.append(formula)
+        else:
+            skipped_comments.append(
+                f"; skipped non-asserted sentence item {index}"
+            )
 
     lines: list[str] = [
         "; Generated by interlingua.solvers.export_smtlib",
-        f"; AST version {resolved.get('ast_version')}; lexicon "
-        f"{resolved.get('lexicon_version')}",
+        "; " + _comment_metadata(resolved),
         "(set-logic QF_UF)",
         "(declare-sort Arg 0)",
         "(declare-fun possible (Bool) Bool)",
@@ -488,9 +562,12 @@ def export_smtlib(
     for symbol in sorted(builder.symbol_to_description):
         lines.append(f"; {symbol} = {builder.symbol_to_description[symbol]}")
         lines.append(f"(declare-const {symbol} Arg)")
+    lines.extend(skipped_comments)
     for formula in assertions:
         lines.append(f"(assert {formula})")
-    if not assertions:
+    for extra in extras:
+        lines.append(f"(assert {extra})")
+    if not assertions and not extras:
         lines.append("; no asserted clauses exported")
     lines.append("(check-sat)")
     return "\n".join(lines) + "\n"
@@ -562,8 +639,7 @@ def export_prolog(
 
     lines: list[str] = [
         "% Generated by interlingua.solvers.export_prolog",
-        f"% AST version {resolved.get('ast_version')}; lexicon "
-        f"{resolved.get('lexicon_version')}",
+        "% " + _comment_metadata(resolved),
     ]
     for symbol in sorted(builder.symbol_to_description):
         lines.append(
@@ -617,10 +693,13 @@ def solve_with_z3(
     *,
     lexicon: Lexicon | None = None,
     check: bool = True,
+    extra_assertions: Iterable[str] = (),
 ) -> str:
     """Optionally load the SMT-LIB export into Z3 and return sat/unsat/unknown.
 
     Raises :class:`SolverUnavailableError` when ``z3-solver`` is not installed.
+    ``extra_assertions`` supplies domain SMT-LIB expressions (wrapped in
+    ``assert``) evaluated in the same symbol context as the AST export.
     """
 
     try:
@@ -630,11 +709,16 @@ def solve_with_z3(
             "z3 is not installed; install the optional 'solvers' extra "
             "(z3-solver) to call solve_with_z3"
         ) from exc
-    script = export_smtlib(ast, lexicon=lexicon, check=check)
-    assertions = z3.parse_smt2_string(script)
-    solver = z3.Solver()
-    solver.add(assertions)
-    result = solver.check()
+    script = export_smtlib(
+        ast, lexicon=lexicon, check=check, extra_assertions=extra_assertions
+    )
+    try:
+        assertions = z3.parse_smt2_string(script)
+        solver = z3.Solver()
+        solver.add(assertions)
+        result = solver.check()
+    except Exception as exc:
+        raise SolverExportError(f"Z3 failed to process exported SMT-LIB: {exc}") from exc
     if result == z3.sat:
         return "sat"
     if result == z3.unsat:

@@ -347,5 +347,235 @@ class LexiconValidationTests(unittest.TestCase):
         self.assertEqual(len(word), 16)
 
 
+class LexiconRegressionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.lexicon = Lexicon.load_default()
+        self.affixes_doc = json.loads(
+            (LEXICON_DIR / "affixes.json").read_text(encoding="utf-8")
+        )
+        self.particles_doc = json.loads(
+            (LEXICON_DIR / "particles.json").read_text(encoding="utf-8")
+        )
+        self.roots_doc = json.loads(
+            (LEXICON_DIR / "roots.json").read_text(encoding="utf-8")
+        )
+
+    def _lexicon(self, affixes=None, particles=None, roots=None) -> Lexicon:
+        return Lexicon.from_records(
+            version="v0.1",
+            namespace="sample",
+            affix_records=affixes if affixes is not None else copy.deepcopy(self.affixes_doc["affixes"]),
+            particle_records=particles if particles is not None else copy.deepcopy(self.particles_doc["particles"]),
+            root_records=roots if roots is not None else copy.deepcopy(self.roots_doc["roots"]),
+        )
+
+    def test_particle_values_and_slots_validated(self) -> None:
+        # Changing a particle to an invalid value for its category is rejected.
+        particles = copy.deepcopy(self.particles_doc["particles"])
+        for p in particles:
+            if p["form"] == "ru":
+                p["value"] = "mood"
+        with self.assertRaises(LexiconError):
+            self._lexicon(particles=particles)
+
+        # bu value cannot be an arbitrary ROLE_NAME that has no role particle ('agent').
+        particles = copy.deepcopy(self.particles_doc["particles"])
+        for p in particles:
+            if p["form"] == "bu":
+                p["value"] = "agent"
+        with self.assertRaises(LexiconError):
+            self._lexicon(particles=particles)
+
+        # Duplicate value in one category (ru -> universal, colliding with ri) rejected.
+        particles = copy.deepcopy(self.particles_doc["particles"])
+        for p in particles:
+            if p["form"] == "ru":
+                p["value"] = "universal"
+        with self.assertRaises(LexiconError):
+            self._lexicon(particles=particles)
+
+        # Single-field corruption of be -> object breaks completeness of subject slot.
+        particles = copy.deepcopy(self.particles_doc["particles"])
+        for p in particles:
+            if p["form"] == "be":
+                p["value"] = "object"
+        with self.assertRaises(LexiconError):
+            self._lexicon(particles=particles)
+
+        # Removing name marker zo or negation ne is rejected by completeness checks.
+        for missing in ("zo", "ne"):
+            with self.subTest(missing=missing):
+                particles = [
+                    p for p in self.particles_doc["particles"] if p["form"] != missing
+                ]
+                with self.assertRaises(LexiconError):
+                    self._lexicon(particles=particles)
+
+    def test_reserved_grammatical_roots_closed_and_consistent(self) -> None:
+        # Non-reserved root marked grammatical is rejected (parser cannot compile it).
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        roots.append(
+            {
+                "form": "paluka",
+                "lexical_class": "E",
+                "kind": "grammatical",
+                "gloss": "not a reserved root",
+            }
+        )
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+        # Reserved root marked content is rejected (would allow mirafiso derivation).
+        roots = copy.deepcopy(self.roots_doc["roots"])
+        for r in roots:
+            if r["form"] == "mira":
+                r["kind"] = "content"
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=roots)
+
+    def test_role_rank_must_follow_canonical_scope_order(self) -> None:
+        for bad_rank in (
+            ["agent", "theme", "location", "recipient", "instrument", "manner"],
+            ["manner", "location", "instrument", "recipient", "theme", "agent"],
+        ):
+            with self.subTest(rank=bad_rank):
+                roots = copy.deepcopy(self.roots_doc["roots"])
+                for r in roots:
+                    if r["form"] == "pala":
+                        r["predicate_frame"]["role_rank"] = bad_rank
+                with self.assertRaises(LexiconError):
+                    self._lexicon(roots=roots)
+
+    def test_malformed_json_types_raise_lexicon_error_not_type_error(self) -> None:
+        affix_cases = [
+            lambda a: a[0].__setitem__("category", []),
+            lambda a: next(x for x in a if x["category"] == "word_class").__setitem__("word_class", []),
+            lambda a: next(x for x in a if x["category"] == "tense").__setitem__("value", {}),
+            lambda a: next(x for x in a if x["category"] == "derivation").__setitem__("operation", []),
+            lambda a: next(x for x in a if x["category"] == "derivation").__setitem__("rules", [{"from": [], "to": "E"}]),
+        ]
+        for mut in affix_cases:
+            aff = copy.deepcopy(self.affixes_doc["affixes"])
+            mut(aff)
+            with self.subTest(kind="affix", mut=mut):
+                with self.assertRaises(LexiconError):
+                    self._lexicon(affixes=aff)
+
+        part_cases = [
+            lambda p: p[0].__setitem__("category", []),
+            lambda p: p[0].__setitem__("value", []),
+            lambda p: p[0].__setitem__("form", {}),
+        ]
+        for mut in part_cases:
+            par = copy.deepcopy(self.particles_doc["particles"])
+            mut(par)
+            with self.subTest(kind="particle", mut=mut):
+                with self.assertRaises(LexiconError):
+                    self._lexicon(particles=par)
+
+        root_cases = [
+            lambda r: r[0].__setitem__("lexical_class", []),
+            lambda r: r[0].__setitem__("kind", {}),
+            lambda r: r[0]["predicate_frame"].__setitem__("subject_role", []),
+            lambda r: r[0]["predicate_frame"].__setitem__("object_role", {}),
+            lambda r: r[0]["predicate_frame"]["roles"].__setitem__("agent", []),
+            lambda r: r[0]["predicate_frame"].__setitem__("role_rank", [[]]),
+        ]
+        for mut in root_cases:
+            roo = copy.deepcopy(self.roots_doc["roots"])
+            mut(roo)
+            with self.subTest(kind="root", mut=mut):
+                with self.assertRaises(LexiconError):
+                    self._lexicon(roots=roo)
+
+        # Non-string dict key in a record.
+        with self.assertRaises(LexiconError):
+            self._lexicon(roots=[{**self.roots_doc["roots"][0], 1: "x"}])  # type: ignore[dict-item]
+
+    def test_version_and_namespace_fullmatch_and_from_files_types(self) -> None:
+        for bad_version in ("v0.1\n", "version-1", 1):
+            with self.assertRaises(LexiconError):
+                Lexicon.from_records(
+                    version=bad_version,  # type: ignore[arg-type]
+                    namespace="sample",
+                    affix_records=self.affixes_doc["affixes"],
+                    particle_records=self.particles_doc["particles"],
+                    root_records=self.roots_doc["roots"],
+                )
+        with self.assertRaises(LexiconError):
+            self._lexicon_with_namespace("sample\n")
+
+        for bad_field in ("lexicon_version", "missing_lexicon_version"):
+            with tempfile.TemporaryDirectory() as tmp:
+                d = Path(tmp)
+                (d / "affixes.json").write_text(
+                    json.dumps(self.affixes_doc), encoding="utf-8"
+                )
+                (d / "particles.json").write_text(
+                    json.dumps(self.particles_doc), encoding="utf-8"
+                )
+                bad_roots = copy.deepcopy(self.roots_doc)
+                if bad_field == "lexicon_version":
+                    bad_roots["lexicon_version"] = []
+                else:
+                    del bad_roots["lexicon_version"]
+                (d / "roots.json").write_text(json.dumps(bad_roots), encoding="utf-8")
+                with self.assertRaises(LexiconError):
+                    Lexicon.load(d)
+
+    def _lexicon_with_namespace(self, namespace: str) -> Lexicon:
+        return Lexicon.from_records(
+            version="v0.1",
+            namespace=namespace,
+            affix_records=self.affixes_doc["affixes"],
+            particle_records=self.particles_doc["particles"],
+            root_records=self.roots_doc["roots"],
+        )
+
+    def test_direct_constructor_validates_and_normalizes_entries(self) -> None:
+        from interlingua import AffixEntry, ParticleEntry
+
+        affixes = list(self.lexicon.affixes)
+        particles = list(self.lexicon.particles.values())
+        roots = list(self.lexicon.roots.values())
+
+        bad_affixes = [
+            AffixEntry(form="so", category="word_class", meaning="m", word_class=None)
+            if a.form == "so" else a
+            for a in affixes
+        ]
+        with self.assertRaises(LexiconError):
+            Lexicon(version="v0.1", namespace="sample", roots=roots, affixes=bad_affixes, particles=particles)
+
+        bad_rules = [
+            AffixEntry(
+                form=a.form, category="derivation", meaning=a.meaning,
+                operation=a.operation,
+                rules=(("P", "E"), ("P", "P")),
+            ) if a.category == "derivation" and a.form == "da" else a
+            for a in affixes
+        ]
+        with self.assertRaises(LexiconError):
+            Lexicon(version="v0.1", namespace="sample", roots=roots, affixes=bad_rules, particles=particles)
+
+        bad_particles = [
+            ParticleEntry(form=p.form, category=p.category, value="bogus", meaning=p.meaning)
+            if p.form == "mo" else p
+            for p in particles
+        ]
+        with self.assertRaises(LexiconError):
+            Lexicon(version="v0.1", namespace="sample", roots=roots, affixes=affixes, particles=bad_particles)
+
+        # Valid direct construction normalizes predicate frame roles to read-only mapping.
+        lex = Lexicon(
+            version="v0.1", namespace="sample", roots=roots, affixes=affixes, particles=particles
+        )
+        frame = lex.roots["kasa"].predicate_frame
+        self.assertIsNotNone(frame)
+        assert frame is not None
+        with self.assertRaises(TypeError):
+            frame.roles["agent"] = "optional"  # type: ignore[index]
+
+
 if __name__ == "__main__":
     unittest.main()

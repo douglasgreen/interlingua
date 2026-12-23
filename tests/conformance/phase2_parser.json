@@ -36,7 +36,15 @@
     { "text": "zo Ana palatope ju lubiso bu zo Ana zi vivaro." },
     { "text": "zi vivaro zo Ana palatope ju lubiso." },
     { "text": "zo Ana kasatope ju lubiso. zo Ana talatope moluso!" },
-    { "text": "zo Ana kasatope ju lubiso! su zo Ana talatope moluso?" }
+    { "text": "zo Ana kasatope ju lubiso! su zo Ana talatope moluso?" },
+    { "text": "no zo Ana kasatope ju lubiso." },
+    { "text": "ne no zo Ana kasatope ju lubiso." },
+    { "text": "miraso re{deictic} kasatope ju lubiso." },
+    { "text": "seluso re{deictic} kasatope miraso." },
+    { "text": "le miraso kasatope ju lubiso." },
+    { "text": "le lubiso kasatope ju moluso." },
+    { "text": "ru miraso kasatope ju lubiso." },
+    { "text": "zo Ana kasatope (vesaso za ju moluso)." }
   ],
   "valid_with_metadata": [
     {
@@ -107,7 +115,19 @@
     { "text": "zo Ana kasatope ju lubiso zo Ana talatope moluso.", "reason": "missing sentence boundary" },
     { "text": "", "reason": "empty input" },
     { "text": ".", "reason": "punctuation without sentence" },
-    { "text": "zo Ana kasatope ju lubiso (za ju moluso).", "reason": "coordination requires left operand" }
+    { "text": "zo Ana kasatope ju lubiso (za ju moluso).", "reason": "coordination requires left operand" },
+    { "text": "zo Ana talatope taviso re{deictic}.", "reason": "re{deictic} not licensed on third-person pronoun" },
+    { "text": "zo Ana kasatope zaluso re{deictic}.", "reason": "re{deictic} not licensed on reflexive pronoun" },
+    { "text": "si bo kaveso re{deictic} zo Ana kasatope.", "reason": "re{deictic} not licensed on interrogative pronoun" },
+    { "text": "si bo (kaveso za ju lubiso) zo Ana kasatope.", "reason": "kaveso inside group does not head phrase" },
+    { "text": "si bo (ju lubiso za kaveso) zo Ana kasatope.", "reason": "kaveso inside group does not head phrase" },
+    { "text": "si bo (kaveso za kaveso) zo Ana kasatope.", "reason": "two kaveso inside group" },
+    { "text": "si bo kaveso bi kaveso zo Ana palatope.", "reason": "multiple kaveso arguments" },
+    { "text": "si bo kaveso re{person-1} zo Ana kasatope.", "reason": "interrogative kaveso cannot take tag" },
+    { "text": "zo Ana kasatope vesasoni.", "reason": "vesaso rejects plural number suffix" },
+    { "text": "zo Ana kasatope vesasona.", "reason": "vesaso rejects singular number suffix" },
+    { "text": "((ju lubiso za ja moluso)) palatope ja salaso bu zo Ana.", "reason": "redundant nested parentheses" },
+    { "text": "((zo Ana kasatope ju lubiso za zo Ana talatope moluso)).", "reason": "redundant nested clause parentheses" }
   ],
   "reorderings": [
     {
@@ -151,13 +171,30 @@
     {
       "canonical": "zo Ana kasatope ju lubiso.",
       "variants": [
-        "zo Ana kasatope ju lubisonu."
+        "zo Ana kasatope ju lubisonu.",
+        "no zo Ana kasatope ju lubiso.",
+        "no ha yu zo Ana kasatope ju lubiso."
+      ]
+    },
+    {
+      "canonical": "zo Ana kasatope lubiso.",
+      "variants": [
+        "zo Ana kasatope ru ji ku lubisonu.",
+        "no ha yu zo Ana kasatope le lubiso."
       ]
     },
     {
       "canonical": "zo Ana kasato ju lubiso.",
       "variants": [
         "zo Ana kasatopu ju lubiso."
+      ]
+    },
+    {
+      "canonical": "zo Ana kasatope vesaso.",
+      "variants": [
+        "zo Ana kasatope vesasonu.",
+        "zo Ana kasatope le vesaso.",
+        "zo Ana kasatope ru le vesaso."
       ]
     }
   ],
@@ -172,6 +209,18 @@
     },
     {
       "text": "he ye ne zo Ana kasatope ju lubiso.",
+      "expected_scope": ["negation"]
+    },
+    {
+      "text": "no zo Ana kasatope ju lubiso.",
+      "expected_scope": []
+    },
+    {
+      "text": "no ne zo Ana kasatope ju lubiso.",
+      "expected_scope": ["negation"]
+    },
+    {
+      "text": "ne no zo Ana kasatope ju lubiso.",
       "expected_scope": ["negation"]
     }
   ]

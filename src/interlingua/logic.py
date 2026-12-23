@@ -11,9 +11,9 @@ Reference resolution rules (bounded v0.1):
 * first/second-person pronouns are deictic (or explicitly tagged/unresolved);
 * reflexive pronouns resolve to the event's subject-role argument;
 * reciprocal pronouns resolve to a plural event subject-role argument;
-* untagged third-person pronouns resolve only when exactly one distinct tagged
-  entity from an earlier clause is accessible and number-compatible; otherwise
-  they are dangling or ambiguous errors;
+* untagged third-person pronouns resolve only when exactly one distinct
+  tag-bound entity from an earlier clause is accessible and number-compatible;
+  otherwise they are dangling or ambiguous errors;
 * ``re{tag}`` references require a matching document-scoped tag binding, and
   all tagged mentions of the same tag must have compatible attributes;
 * explicit ``re{unresolved}`` markers are recognized explicit-``unspec``
@@ -35,11 +35,9 @@ _UNSPEC = "unspec"
 
 _CLAUSE_NODE_TYPES = frozenset({"sentence", "proposition"})
 _REFERENTIAL_NODE_TYPES = frozenset(
-    {"entity", "name", "literal", "reference", "group", "unspec"}
+    {"entity", "name", "literal", "reference", "group"}
 )
-_CLOSED_ARGUMENT_TYPES = frozenset(
-    {"entity", "name", "literal", "reference", "time", "quantity", "group", "unspec"}
-)
+_TIME_ANCHOR_NODE_TYPES = frozenset({"time", "event"})
 
 
 @dataclass(frozen=True)
@@ -118,6 +116,16 @@ class LogicChecker:
                     ),
                 )
             )
+        except RecursionError:
+            return CheckResult(
+                errors=(
+                    Diagnostic(
+                        code="ast_schema",
+                        message="AST exceeds maximum nesting depth or contains a cyclic object graph",
+                        path="$",
+                    ),
+                )
+            )
         if not isinstance(ast, dict):  # pragma: no cover - schema guarantees object
             return CheckResult(
                 errors=(
@@ -125,9 +133,31 @@ class LogicChecker:
                 )
             )
 
-        resolved_ast = copy.deepcopy(ast)
+        try:
+            resolved_ast = copy.deepcopy(ast)
+        except RecursionError:
+            return CheckResult(
+                errors=(
+                    Diagnostic(
+                        code="ast_schema",
+                        message="AST exceeds maximum nesting depth for copying",
+                        path="$",
+                    ),
+                )
+            )
         run = _CheckRun(self.lexicon, ast, resolved_ast)
-        run.run()
+        try:
+            run.run()
+        except RecursionError:
+            return CheckResult(
+                errors=(
+                    Diagnostic(
+                        code="ast_schema",
+                        message="AST nesting depth exceeds checker limit",
+                        path="$",
+                    ),
+                )
+            )
         if run.errors:
             return CheckResult(
                 errors=tuple(run.errors),
@@ -140,7 +170,7 @@ class LogicChecker:
         # The resolved copy must still be a valid canonical AST.
         try:
             validate_ast(resolved_ast)
-        except ASTValidationError as exc:
+        except (ASTValidationError, RecursionError) as exc:
             return CheckResult(
                 errors=(
                     Diagnostic(
@@ -154,7 +184,6 @@ class LogicChecker:
             )
 
         resolutions: dict[str, Mapping[str, Any]] = {}
-        resolved_nodes = _index_nodes_by_id(resolved_ast)
         for _path, node in _walk_typed_nodes(resolved_ast):
             if node.get("node_type") == "reference":
                 node_id = node.get("id")
@@ -194,7 +223,6 @@ class _CheckRun:
         self.clause_order: list[str] = []
         self.clause_order_index: dict[str, int] = {}
         self.sentence_ids: set[str] = set()
-        self.clause_unit_ids: set[str] = set()
         self.top_level_paths: set[str] = set()
         self.clause_group_paths: set[str] = set()
 
@@ -202,6 +230,7 @@ class _CheckRun:
         self.tag_mentions: dict[str, list[tuple[str, dict[str, Any]]]] = {}
         self.tag_bindings: dict[str, tuple[str, dict[str, Any], str | None]] = {}
         self.final_resolutions: dict[str, dict[str, Any]] = {}
+        self._signature_cache: dict[str, tuple[Any, ...]] = {}
 
     # ------------------------------------------------------------------
     # Diagnostics / traversal helpers
@@ -328,12 +357,7 @@ class _CheckRun:
                     self.clause_nodes.append((path, value, enclosing_clause))
                     if node_type == "sentence":
                         self.sentence_ids.add(node_id)
-                    self.clause_unit_ids.add(node_id)
                 current_clause = node_id if isinstance(node_id, str) else current_clause
-            elif node_type == "group" and isinstance(node_id, str):
-                # Top-level clause groups are also discourse units.
-                if path in self.top_level_paths:
-                    self.clause_unit_ids.add(node_id)
             if node_type in {"entity", "name", "literal"} and isinstance(
                 value.get("tag"), str
             ):
@@ -387,21 +411,10 @@ class _CheckRun:
                         )
                         continue
                     target_node = entry[1]
-                    target_type = target_node.get("node_type")
-                    if target_type not in _REFERENTIAL_NODE_TYPES:
+                    if not _is_valid_antecedent_target(target_node):
                         self._error(
                             "invalid_antecedent_target",
-                            f"antecedent target {target!r} is not an argument node",
-                            target_path,
-                            node_id,
-                        )
-                    elif (
-                        target_type == "unspec"
-                        and target_node.get("category") == "role"
-                    ):
-                        self._error(
-                            "invalid_antecedent_target",
-                            f"antecedent target {target!r} is an unspecified role slot",
+                            f"antecedent target {target!r} is not a referential argument node",
                             target_path,
                             node_id,
                         )
@@ -415,6 +428,13 @@ class _CheckRun:
                             f"{path}.anchor",
                             node_id,
                         )
+                    elif anchor == node_id or self.nodes_by_id[anchor][1].get("node_type") not in _TIME_ANCHOR_NODE_TYPES:
+                        self._error(
+                            "invalid_time_anchor_kind",
+                            f"time anchor {anchor!r} must reference a different time or event node",
+                            f"{path}.anchor",
+                            node_id,
+                        )
 
     def _check_discourse_and_assumptions(self) -> None:
         relations = self.ast.get("discourse_relations", [])
@@ -425,15 +445,15 @@ class _CheckRun:
             node_id = self._node_id(relation)
             pinned = relation.get("source"), relation.get("target")
             for label, target in zip(("source", "target"), pinned):
-                if target not in self.clause_unit_ids:
+                if target not in self.sentence_ids:
                     self._error(
                         "dangling_discourse_relation",
                         f"discourse relation {label} {target!r} is not a sentence "
-                        "unit in this document",
+                        "id in this document",
                         f"{path}.{label}",
                         node_id,
                     )
-            if pinned[0] == pinned[1] and pinned[0] in self.clause_unit_ids:
+            if pinned[0] == pinned[1] and pinned[0] in self.sentence_ids:
                 self._error(
                     "invalid_discourse_relation",
                     "discourse relation source and target must differ",
@@ -502,10 +522,10 @@ class _CheckRun:
                         for index, member in enumerate(members):
                             if not isinstance(member, dict):
                                 continue
-                            if member.get("node_type") == "sentence":
+                            if member.get("node_type") in {"sentence", "proposition"}:
                                 self._error(
                                     "invalid_np_group_member",
-                                    "NP coordination may group only argument nodes",
+                                    "NP coordination may group only argument nodes, not clauses",
                                     f"{path}.members[{index}]",
                                     node_id,
                                 )
@@ -549,13 +569,14 @@ class _CheckRun:
 
             seen_conflicts: set[tuple[str, str, str, str]] = set()
             for i in range(len(mentions)):
-                path_a, node_a = mentions[i]
+                _path_a, node_a = mentions[i]
                 for j in range(i + 1, len(mentions)):
                     path_b, node_b = mentions[j]
                     for field_name, value_a, value_b in self._tag_conflicts(
                         node_a, node_b
                     ):
-                        key = (tag, field_name, str(value_a), str(value_b))
+                        low, high = sorted((str(value_a), str(value_b)))
+                        key = (tag, field_name, low, high)
                         if key in seen_conflicts:
                             continue
                         seen_conflicts.add(key)
@@ -628,7 +649,7 @@ class _CheckRun:
                 yield ("head", head_a, head_b)
             feats_a = node_a.get("features", {})
             feats_b = node_b.get("features", {})
-            for feature in ("number", "countability", "gender", "clusivity"):
+            for feature in ("number", "countability", "gender"):
                 a, b = feats_a.get(feature), feats_b.get(feature)
                 if concrete_differs(a, b):
                     yield (f"features.{feature}", a, b)
@@ -641,6 +662,10 @@ class _CheckRun:
             b = entity.get("features", {}).get("gender")
             if concrete_differs(a, b):
                 yield ("gender", a, b)
+            return
+
+        if "literal" in {type_a, type_b} and type_a != type_b:
+            yield ("node_kind", type_a, type_b)
 
     # ------------------------------------------------------------------
     # Clause checks
@@ -931,22 +956,8 @@ class _CheckRun:
                     if not isinstance(member, dict):
                         continue
                     member_path = f"{path}.members[{index}]"
-                    if member.get("node_type") not in _CLOSED_ARGUMENT_TYPES:
-                        self._error(
-                            "invalid_np_group_member",
-                            "NP coordination may group only argument nodes",
-                            member_path,
-                            node_id,
-                        )
-                        continue
-                    if member.get("node_type") == "unspec":
-                        self._error(
-                            "invalid_role_node",
-                            "unspec nodes may not appear inside a coordinated NP",
-                            member_path,
-                            self._node_id(member),
-                        )
-                        continue
+                    # Clause-member node types are validated in
+                    # _check_canonical_groups_and_modifiers.
                     self._collect_argument_refs(
                         member,
                         member_path,
@@ -957,14 +968,25 @@ class _CheckRun:
             return
 
         if node_type == "unspec":
-            if not top_level_role:
-                self._error(
-                    "invalid_role_node",
-                    "unspec role/entity nodes may not appear inside a coordinated NP",
-                    path,
-                    node_id,
-                )
             category = node.get("category")
+            if not top_level_role:
+                if category != "entity":
+                    self._error(
+                        "invalid_role_node",
+                        "only explicitly unspecified entity nodes (category 'entity') "
+                        "may appear inside a coordinated NP; role placeholders "
+                        "cannot be group members",
+                        path,
+                        node_id,
+                    )
+                if role == "manner":
+                    self._error(
+                        "manner_argument_not_adjunct",
+                        "manner role (zi) requires an adjunct word in class A (-ro)",
+                        path,
+                        node_id,
+                    )
+                return
             if role == "manner" and category != "role":
                 self._error(
                     "manner_argument_not_adjunct",
@@ -972,7 +994,7 @@ class _CheckRun:
                     path,
                     node_id,
                 )
-            if category not in {"role", "entity"} and top_level_role:
+            if category not in {"role", "entity"}:
                 self._error(
                     "invalid_unspec_role_category",
                     "unspec node in an argument slot must have category 'role' "
@@ -1150,7 +1172,18 @@ class _CheckRun:
                     f"{path}.resolution",
                     node_id,
                 )
-            self.final_resolutions[node_id or path] = copy.deepcopy(resolution)
+            else:
+                # §6.1: unresolved explicit=False is an error state after
+                # checking. Record the question variable as a deliberate
+                # checker-recognized marker in the resolved copy only.
+                interrogative_resolution = {
+                    "kind": "unresolved",
+                    "explicit": True,
+                }
+                resolved_ref["resolution"] = interrogative_resolution
+                self.final_resolutions[node_id or path] = copy.deepcopy(
+                    interrogative_resolution
+                )
             return
 
         if pronoun in {"first", "second"}:
@@ -1183,6 +1216,14 @@ class _CheckRun:
                         path,
                         node_id,
                     )
+            else:
+                self._error(
+                    "invalid_deictic_resolution",
+                    f"{pronoun}-person pronoun resolution must be deictic, tag, "
+                    "or explicit unresolved",
+                    f"{path}.resolution",
+                    node_id,
+                )
             self.final_resolutions[node_id or path] = copy.deepcopy(resolution)
             return
 
@@ -1213,6 +1254,48 @@ class _CheckRun:
             return
 
         if res_kind == "antecedent":
+            target = resolution.get("target")
+            entry = (
+                self.nodes_by_id.get(target) if isinstance(target, str) else None
+            )
+            if entry is not None and _is_valid_antecedent_target(entry[1]):
+                target_node = entry[1]
+                if pronoun == "reflexive":
+                    subject_target = self._valid_subject_target(
+                        subject_arg, exclude_id=node_id
+                    )
+                    if subject_target is None or target != subject_target:
+                        self._error(
+                            "invalid_antecedent_target",
+                            "reflexive pronoun must resolve to the event's "
+                            "subject-role argument",
+                            f"{path}.resolution.target",
+                            node_id,
+                        )
+                elif pronoun == "reciprocal":
+                    subject_target = self._valid_subject_target(
+                        subject_arg, exclude_id=node_id
+                    )
+                    if (
+                        subject_target is None
+                        or target != subject_target
+                        or not self._is_plural_argument(subject_arg)
+                    ):
+                        self._error(
+                            "invalid_reciprocal_antecedent",
+                            "reciprocal pronoun must resolve to a plural event "
+                            "subject-role argument",
+                            f"{path}.resolution.target",
+                            node_id,
+                        )
+                elif not self._number_compatible(ref.get("number"), target_node):
+                    self._error(
+                        "invalid_antecedent_target",
+                        f"reference number {ref.get('number')!r} is incompatible "
+                        f"with antecedent {target!r}",
+                        f"{path}.resolution.target",
+                        node_id,
+                    )
             self.final_resolutions[node_id or path] = copy.deepcopy(resolution)
             return
 
@@ -1223,7 +1306,9 @@ class _CheckRun:
 
             new_resolution: dict[str, Any] | None = None
             if pronoun == "reflexive":
-                target = self._valid_subject_target(subject_arg)
+                target = self._valid_subject_target(
+                    subject_arg, exclude_id=node_id
+                )
                 if target is None:
                     self._error(
                         "dangling_reference",
@@ -1242,11 +1327,13 @@ class _CheckRun:
                         node_id,
                     )
                 else:
-                    target = self._node_id(subject_arg)
-                    if target is None:  # pragma: no cover - schema requires id
+                    target = self._valid_subject_target(
+                        subject_arg, exclude_id=node_id
+                    )
+                    if target is None:
                         self._error(
                             "dangling_reference",
-                            "reciprocal pronoun subject has no id",
+                            "reciprocal pronoun subject is not a referential antecedent target",
                             path,
                             node_id,
                         )
@@ -1289,13 +1376,19 @@ class _CheckRun:
             return
 
     @staticmethod
-    def _valid_subject_target(subject_arg: dict[str, Any] | None) -> str | None:
-        if not isinstance(subject_arg, dict):
-            return None
-        if subject_arg.get("node_type") == "unspec":
+    def _valid_subject_target(
+        subject_arg: dict[str, Any] | None,
+        *,
+        exclude_id: str | None = None,
+    ) -> str | None:
+        if not _is_valid_antecedent_target(subject_arg) or not isinstance(subject_arg, dict):
             return None
         target = subject_arg.get("id")
-        return target if isinstance(target, str) else None
+        if not isinstance(target, str):
+            return None
+        if exclude_id is not None and target == exclude_id:
+            return None
+        return target
 
     @staticmethod
     def _is_plural_argument(node: dict[str, Any] | None) -> bool:
@@ -1355,18 +1448,22 @@ class _CheckRun:
             for node_id, (_path, node) in self.nodes_by_id.items()
             if node.get("node_type") == "reference"
         }
-        reported: set[str] = set()
+        # Functional graph (at most one outgoing antecedent per node): once a
+        # chain's outcome is known, nodes on it never need to be re-walked.
+        finished: set[str] = set()
         for start_id in references:
+            if start_id in finished:
+                continue
             seen: list[str] = []
+            position: dict[str, int] = {}
             current: str | None = start_id
             while isinstance(current, str) and current in references:
-                if current in seen:
-                    cycle_start = seen.index(current)
+                if current in finished:
+                    break
+                if current in position:
+                    cycle_start = position[current]
                     cycle = seen[cycle_start:]
                     for cycle_id in cycle:
-                        if cycle_id in reported:
-                            continue
-                        reported.add(cycle_id)
                         self._error(
                             "cyclic_reference",
                             "antecedent reference resolution forms a cycle: "
@@ -1375,6 +1472,7 @@ class _CheckRun:
                             cycle_id,
                         )
                     break
+                position[current] = len(seen)
                 seen.append(current)
                 resolution = references[current].get("resolution")
                 if not isinstance(resolution, dict):
@@ -1383,6 +1481,7 @@ class _CheckRun:
                     break
                 target = resolution.get("target")
                 current = target if isinstance(target, str) else None
+            finished.update(seen)
 
     # ------------------------------------------------------------------
     # Document-local contradictions
@@ -1543,60 +1642,81 @@ class _CheckRun:
         if node_type == "literal":
             return ("literal", node.get("text"), node.get("language"))
         if node_type == "reference":
-            node_id = self._node_id(node)
-            if node_id is not None and node_id in seen:
-                return ("reference-cycle", node_id)
-            resolution = self.final_resolutions.get(
-                node_id or "", node.get("resolution", {})
-            )
-            if not isinstance(resolution, dict):
-                return ("reference", resolution)
-            kind = resolution.get("kind")
-            if kind == "antecedent":
-                target = resolution.get("target")
-                target_entry = (
-                    self.nodes_by_id.get(target)
-                    if isinstance(target, str)
-                    else None
+            # Follow reference/tag/antecedent chains iteratively so long chains
+            # never exhaust Python's call stack, and unwrap to the target's
+            # signature so P(tag) and P(entity) share one argument signature.
+            cacheable = not seen
+            path_ids: list[str] = []
+
+            def finish(sig: tuple[Any, ...]) -> tuple[Any, ...]:
+                if cacheable:
+                    for rid in path_ids:
+                        self._signature_cache[rid] = sig
+                return sig
+
+            local_seen = set(seen)
+            current: dict[str, Any] = node
+            while isinstance(current, dict) and current.get("node_type") == "reference":
+                cid = self._node_id(current)
+                if cacheable and cid is not None and cid in self._signature_cache:
+                    return finish(self._signature_cache[cid])
+                if cid is not None:
+                    if cid in local_seen:
+                        return ("reference-cycle", cid)
+                    local_seen.add(cid)
+                    path_ids.append(cid)
+                resolution = self.final_resolutions.get(
+                    cid or "", current.get("resolution", {})
                 )
-                if target_entry is not None:
-                    next_seen = set(seen)
-                    if node_id is not None:
-                        next_seen.add(node_id)
-                    return (
-                        "antecedent",
-                        self._argument_signature(target_entry[1], next_seen),
+                if not isinstance(resolution, dict):
+                    return finish(("reference-unresolved", cid))
+                kind = resolution.get("kind")
+                if kind == "antecedent":
+                    target = resolution.get("target")
+                    target_entry = (
+                        self.nodes_by_id.get(target)
+                        if isinstance(target, str)
+                        else None
                     )
-                return ("antecedent", target)
-            if kind == "tag":
-                tag = resolution.get("tag")
-                binding = self.tag_bindings.get(tag) if isinstance(tag, str) else None
-                if binding is not None:
-                    next_seen = set(seen)
-                    if node_id is not None:
-                        next_seen.add(node_id)
-                    return (
-                        "antecedent",
-                        self._argument_signature(binding[1], next_seen),
+                    if target_entry is None:
+                        return finish(("antecedent", target))
+                    current = target_entry[1]
+                    continue
+                if kind == "tag":
+                    tag = resolution.get("tag")
+                    binding = (
+                        self.tag_bindings.get(tag)
+                        if isinstance(tag, str)
+                        else None
                     )
-                return ("tag", tag)
-            if kind == "deictic":
-                return (
-                    "deictic",
-                    resolution.get("person"),
-                    node.get("number"),
-                    node.get("clusivity"),
-                )
-            if kind == "unresolved":
-                source = node.get("source", {})
-                return (
-                    "unresolved",
-                    source.get("pronoun") if isinstance(source, dict) else None,
-                    node.get("number"),
-                    node.get("clusivity"),
-                    resolution.get("explicit"),
-                )
-            return ("reference", kind)
+                    if binding is None:
+                        return finish(("tag", tag))
+                    current = binding[1]
+                    continue
+                if kind == "deictic":
+                    return finish(
+                        (
+                            "deictic",
+                            resolution.get("person"),
+                            current.get("number"),
+                            current.get("clusivity"),
+                        )
+                    )
+                if kind == "unresolved":
+                    # Explicitly unresolved references have per-occurrence
+                    # identity: two unresolved mentions are not assumed to
+                    # corefer, so they cannot create false contradictions.
+                    source = current.get("source", {})
+                    return finish(
+                        (
+                            "unresolved",
+                            cid,
+                            source.get("pronoun") if isinstance(source, dict) else None,
+                            current.get("number"),
+                        )
+                    )
+                return finish(("reference", kind))
+            return finish(self._argument_signature(current, local_seen))
         if node_type == "group":
             members = node.get("members", [])
             member_keys: tuple[Any, ...] = ()
@@ -1622,7 +1742,13 @@ class _CheckRun:
                 node.get("unit"),
             )
         if node_type == "unspec":
-            return ("unspec", node.get("category"), node.get("detail"))
+            if node.get("category") == "role":
+                # Absent optional role slots carry no referent and match any
+                # other absent slot of the same role kind for signature purposes.
+                return ("unspec", "role")
+            # An explicitly unspecified entity (vesaso) or other value has its
+            # own per-mention identity rather than a shared rigid constant.
+            return ("unspec", node.get("category"), self._node_id(node))
         if node_type == "proposition":
             event = node.get("event")
             return (
@@ -1636,18 +1762,32 @@ class _CheckRun:
         return ("node", node_type, node.get("id"))
 
 
+def _is_valid_antecedent_target(node: Any) -> bool:
+    return (
+        isinstance(node, dict)
+        and node.get("node_type") in _REFERENTIAL_NODE_TYPES
+        and isinstance(node.get("id"), str)
+    )
+
+
 def _walk_typed_nodes(
     value: Any,
     path: str = "$",
 ) -> Iterable[tuple[str, dict[str, Any]]]:
-    if isinstance(value, dict):
-        if isinstance(value.get("node_type"), str):
-            yield path, value
-        for key, item in value.items():
-            yield from _walk_typed_nodes(item, f"{path}.{key}")
-    elif isinstance(value, list):
-        for index, item in enumerate(value):
-            yield from _walk_typed_nodes(item, f"{path}[{index}]")
+    stack: list[tuple[str, Any]] = [(path, value)]
+    while stack:
+        current_path, item = stack.pop()
+        if isinstance(item, dict):
+            if isinstance(item.get("node_type"), str):
+                yield current_path, item
+            children = [
+                (f"{current_path}.{key}", child) for key, child in item.items()
+            ]
+            for child_path, child in reversed(children):
+                stack.append((child_path, child))
+        elif isinstance(item, list):
+            for index in range(len(item) - 1, -1, -1):
+                stack.append((f"{current_path}[{index}]", item[index]))
 
 
 def _index_nodes_by_id(value: Any) -> dict[str, dict[str, Any]]:
@@ -1689,8 +1829,14 @@ def check_text(
         "entity_table",
         "document_id",
     }
+    unknown_keys = set(parser_kwargs) - parser_keys
+    if unknown_keys:
+        raise TypeError(
+            "unexpected keyword argument(s) for check_text: "
+            + ", ".join(sorted(str(key) for key in unknown_keys))
+        )
     parser_options = {
-        key: value for key, value in parser_kwargs.items() if key in parser_keys
+        key: value for key, value in parser_kwargs.items() if key != "document_id"
     }
     document_id = parser_kwargs.get("document_id")
     parser = Parser(lexicon=lexicon, **parser_options)
