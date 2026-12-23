@@ -1,0 +1,485 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:interlingua:ast:0.1",
+  "title": "Interlingua canonical semantic AST (schema v0.1)",
+  "description": "Canonical semantic AST for Interlingua documents. Working-name URI; rename at release gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ast_version", "lang_version", "lexicon_version", "sentences"],
+  "properties": {
+    "ast_version": { "const": "0.1" },
+    "lang_version": { "const": "0.1" },
+    "lexicon_version": { "type": "string", "minLength": 1 },
+    "document_id": { "type": "string", "minLength": 1 },
+    "sentences": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/sentence" },
+          { "$ref": "#/$defs/group" }
+        ]
+      }
+    },
+    "discourse_relations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/discourse_relation" }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/assumption" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+    },
+    "tag": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "unspec_or_string": {
+      "oneOf": [
+        { "const": "unspec" },
+        { "type": "string", "minLength": 1 }
+      ]
+    },
+    "script": {
+      "oneOf": [
+        { "const": "unspec" },
+        { "type": "string", "pattern": "^[A-Z][a-z]{3}$" }
+      ]
+    },
+    "lexeme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root", "derivations"],
+      "properties": {
+        "root": { "type": "string", "pattern": "^[a-z]+$", "minLength": 2 },
+        "derivations": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "enum": [
+              "action",
+              "actor",
+              "result",
+              "instrument",
+              "place",
+              "collective",
+              "opposite",
+              "diminutive",
+              "augmentative",
+              "resemblance",
+              "quality",
+              "member"
+            ]
+          }
+        },
+        "gloss": { "type": "string", "minLength": 1 }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "definiteness",
+        "countability",
+        "clusivity",
+        "quantifier",
+        "gender"
+      ],
+      "properties": {
+        "number": { "enum": ["singular", "plural", "unspec"] },
+        "definiteness": { "enum": ["definite", "indefinite", "unspec"] },
+        "countability": { "enum": ["count", "mass", "unspec"] },
+        "clusivity": { "enum": ["inclusive", "exclusive", "unspec"] },
+        "quantifier": { "enum": ["existential", "universal", "unspec"] },
+        "gender": { "enum": ["feminine", "masculine", "neuter", "unspec"] }
+      }
+    },
+    "role_name": {
+      "enum": [
+        "agent",
+        "patient",
+        "theme",
+        "recipient",
+        "experiencer",
+        "instrument",
+        "location",
+        "time",
+        "cause",
+        "purpose",
+        "comitative",
+        "source",
+        "goal",
+        "manner"
+      ]
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "predicate", "roles", "tense", "aspect"],
+      "properties": {
+        "node_type": { "const": "event" },
+        "id": { "$ref": "#/$defs/id" },
+        "predicate": { "$ref": "#/$defs/lexeme" },
+        "roles": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/role_name" },
+          "additionalProperties": { "$ref": "#/$defs/argument" }
+        },
+        "tense": { "enum": ["past", "present", "future", "unspec"] },
+        "aspect": { "enum": ["perfective", "imperfective", "habitual", "unspec"] }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "head", "features", "modifiers"],
+      "properties": {
+        "node_type": { "const": "entity" },
+        "id": { "$ref": "#/$defs/id" },
+        "head": { "$ref": "#/$defs/lexeme" },
+        "features": { "$ref": "#/$defs/features" },
+        "modifiers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/lexeme" }
+        },
+        "tag": { "$ref": "#/$defs/tag" }
+      }
+    },
+    "name": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_type",
+        "id",
+        "surface",
+        "original",
+        "script",
+        "entity_type",
+        "gender"
+      ],
+      "properties": {
+        "node_type": { "const": "name" },
+        "id": { "$ref": "#/$defs/id" },
+        "surface": { "type": "string", "minLength": 1 },
+        "original": { "type": "string", "minLength": 1 },
+        "script": { "$ref": "#/$defs/script" },
+        "entity_type": {
+          "enum": ["person", "place", "organization", "other", "unspec"]
+        },
+        "gender": { "enum": ["feminine", "masculine", "neuter", "unspec"] },
+        "transliteration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scheme"],
+          "properties": {
+            "scheme": {
+              "oneOf": [
+                { "const": "unspec" },
+                { "type": "string", "minLength": 1 }
+              ]
+            },
+            "source": { "enum": ["footnote", "envelope", "unspec"] }
+          }
+        },
+        "tag": { "$ref": "#/$defs/tag" }
+      }
+    },
+    "literal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "text", "language"],
+      "properties": {
+        "node_type": { "const": "literal" },
+        "id": { "$ref": "#/$defs/id" },
+        "text": { "type": "string" },
+        "language": { "const": "unspec" }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_type",
+        "id",
+        "source",
+        "number",
+        "clusivity",
+        "resolution"
+      ],
+      "properties": {
+        "node_type": { "const": "reference" },
+        "id": { "$ref": "#/$defs/id" },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "pronoun"],
+              "properties": {
+                "kind": { "const": "pronoun" },
+                "pronoun": {
+                  "enum": [
+                    "first",
+                    "second",
+                    "third",
+                    "reflexive",
+                    "reciprocal",
+                    "interrogative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "tag"],
+              "properties": {
+                "kind": { "const": "tag" },
+                "tag": { "$ref": "#/$defs/tag" }
+              }
+            }
+          ]
+        },
+        "number": { "enum": ["singular", "plural", "unspec"] },
+        "clusivity": { "enum": ["inclusive", "exclusive", "unspec"] },
+        "resolution": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "target"],
+              "properties": {
+                "kind": { "const": "antecedent" },
+                "target": { "$ref": "#/$defs/id" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "person"],
+              "properties": {
+                "kind": { "const": "deictic" },
+                "person": { "enum": ["first", "second"] }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "tag"],
+              "properties": {
+                "kind": { "const": "tag" },
+                "tag": { "$ref": "#/$defs/tag" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "explicit"],
+              "properties": {
+                "kind": { "const": "unresolved" },
+                "explicit": { "type": "boolean" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "kind", "value"],
+      "properties": {
+        "node_type": { "const": "time" },
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["absolute", "relative", "duration", "unspec"] },
+        "value": { "type": "string" },
+        "anchor": { "$ref": "#/$defs/id" },
+        "unit": { "$ref": "#/$defs/unspec_or_string" }
+      }
+    },
+    "quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "kind", "value", "unit"],
+      "properties": {
+        "node_type": { "const": "quantity" },
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["exact", "range", "approximate", "unspec"] },
+        "value": { "type": "string" },
+        "upper": { "type": "string" },
+        "unit": { "$ref": "#/$defs/unspec_or_string" }
+      }
+    },
+    "unspec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "category"],
+      "properties": {
+        "node_type": { "const": "unspec" },
+        "id": { "$ref": "#/$defs/id" },
+        "category": {
+          "enum": [
+            "entity",
+            "role",
+            "value",
+            "reference",
+            "time",
+            "quantity",
+            "other"
+          ]
+        },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "operator", "members"],
+      "properties": {
+        "node_type": { "const": "group" },
+        "id": { "$ref": "#/$defs/id" },
+        "operator": { "enum": ["conjunction", "disjunction"] },
+        "members": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/group_member" }
+        }
+      }
+    },
+    "group_member": {
+      "oneOf": [
+        { "$ref": "#/$defs/argument" },
+        { "$ref": "#/$defs/sentence" },
+        { "$ref": "#/$defs/proposition" }
+      ]
+    },
+    "proposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_type",
+        "id",
+        "clause_type",
+        "polarity",
+        "modality",
+        "evidentiality",
+        "politeness",
+        "operator_scope",
+        "event"
+      ],
+      "properties": {
+        "node_type": { "const": "proposition" },
+        "id": { "$ref": "#/$defs/id" },
+        "clause_type": {
+          "enum": ["assertion", "polar_question", "content_question", "command"]
+        },
+        "polarity": { "enum": ["affirmative", "negative"] },
+        "modality": { "enum": ["possible", "necessary", "unspec"] },
+        "evidentiality": {
+          "enum": ["witnessed", "hearsay", "inferred", "unspec"]
+        },
+        "politeness": {
+          "enum": ["informal", "formal", "honorific", "unspec"]
+        },
+        "operator_scope": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 2,
+          "items": { "enum": ["negation", "modality"] }
+        },
+        "event": { "$ref": "#/$defs/event" }
+      }
+    },
+    "sentence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_type",
+        "id",
+        "clause_type",
+        "polarity",
+        "modality",
+        "evidentiality",
+        "politeness",
+        "operator_scope",
+        "event"
+      ],
+      "properties": {
+        "node_type": { "const": "sentence" },
+        "id": { "$ref": "#/$defs/id" },
+        "clause_type": {
+          "enum": ["assertion", "polar_question", "content_question", "command"]
+        },
+        "polarity": { "enum": ["affirmative", "negative"] },
+        "modality": { "enum": ["possible", "necessary", "unspec"] },
+        "evidentiality": {
+          "enum": ["witnessed", "hearsay", "inferred", "unspec"]
+        },
+        "politeness": {
+          "enum": ["informal", "formal", "honorific", "unspec"]
+        },
+        "operator_scope": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 2,
+          "items": { "enum": ["negation", "modality"] }
+        },
+        "event": { "$ref": "#/$defs/event" }
+      }
+    },
+    "argument": {
+      "oneOf": [
+        { "$ref": "#/$defs/entity" },
+        { "$ref": "#/$defs/name" },
+        { "$ref": "#/$defs/literal" },
+        { "$ref": "#/$defs/reference" },
+        { "$ref": "#/$defs/time" },
+        { "$ref": "#/$defs/quantity" },
+        { "$ref": "#/$defs/proposition" },
+        { "$ref": "#/$defs/group" },
+        { "$ref": "#/$defs/unspec" }
+      ]
+    },
+    "discourse_relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_type", "id", "relation", "source", "target"],
+      "properties": {
+        "node_type": { "const": "discourse_relation" },
+        "id": { "$ref": "#/$defs/id" },
+        "relation": {
+          "enum": [
+            "elaboration",
+            "contrast",
+            "cause",
+            "result",
+            "sequence",
+            "background",
+            "condition",
+            "unspec"
+          ]
+        },
+        "source": { "$ref": "#/$defs/id" },
+        "target": { "$ref": "#/$defs/id" }
+      }
+    },
+    "assumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "scope"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "text": { "type": "string", "minLength": 1 },
+        "scope": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" }
+        }
+      }
+    }
+  }
+}

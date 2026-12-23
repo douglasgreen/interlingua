@@ -1,6 +1,6 @@
 # Interlingua Design Plan (working name)
 
-Status: Draft, design phase. This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; concrete markers, words, and forms used as examples are illustrative unless explicitly adopted. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
+Status: Phase 0 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.1 is in `docs/spec/v0.1/spec.md`. Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
 
 ## 1. Purpose and Scope
 
@@ -261,6 +261,8 @@ Record the resolved design decisions (this document), draft a short specificatio
 
 *Exit criteria:* decisions recorded; specification v0.1 completed and versioned internally; naming candidates evaluated under Section 10.1.
 
+*Status:* **Complete (2026-12-23).** Decisions are recorded in this document; specification v0.1 is in [`docs/spec/v0.1/spec.md`](spec/v0.1/spec.md) with AST schema v0 at [`docs/spec/v0.1/ast.schema.json`](spec/v0.1/ast.schema.json) and version index at [`docs/spec/README.md`](spec/README.md); the evaluated replacement-name shortlist is in [`docs/naming.md`](naming.md). Final name selection and target-LLM leakage probes remain release-gate work under Section 10.1.
+
 ### Phase 1 — Phonology, Orthography, and Morphology Prototype
 Implement the native ASCII phonology/word validator, `y`/`j` consonant mapping and dropped `/x/`, structural name and quoted-literal parsing with Unicode preservation, transliteration-to-original mapping, root/affix schema, and a morphology engine that generates and validates forms and enforces the suffix/particle boundary.
 
@@ -347,12 +349,23 @@ No public package or release should ship under the name "Interlingua."
 
 ### 10.2 Specification Choices Still Open
 
-These are implementation details, not reopened design questions:
+These are implementation details, not reopened design questions. Choices closed by spec v0.1
+(`docs/spec/v0.1/spec.md`) are recorded there; the still-open items remain for later phases.
 
-- exact structural proper-name marker spelling, particle/prefix syntax, and hyphen grammar (the illustrative `na-` form is not selected);
-- exact particle inventory and suffix forms for the minimal four-to-five word classes (illustrative examples are not selected);
-- exact quotation/delimiter syntax for foreign literal words and the footnote/entity-table mapping format for transliterated names;
-- exact stress rule and the full phonotactic boundary/separator rules for `ch`, `sh`, `zh`, and `ts`;
-- the concrete 600–800-root core list, form assignments, and namespace naming scheme;
-- exact canonical AST JSON schema, solver-export formats, and JSON/YAML envelope schema;
-- final pinned model checkpoints/revisions and any benchmark language substitutions (French for Spanish or Polish for Russian) if data availability requires them.
+Resolved in spec v0.1:
+
+- structural proper-name marker, particle/prefix syntax, and hyphen grammar — `zo` marker,
+  hyphen-chained name atoms, footnote/entity mapping (§4.7);
+- particle inventory and suffix forms for the five word classes (§3.2, §4);
+- quotation/delimiter syntax and transliterated-name mapping format — `la{...}` and
+  `[^n-<slug>]` mapping fields (§4.7);
+- stress rule and digraph boundary rules — strict `CV` syllables, penultimate stress, digraph
+  integrity (§2.2–2.3);
+- canonical AST JSON schema — AST schema v0 (revision 0.1) in `docs/spec/v0.1/ast.schema.json`.
+
+Still open for later phases:
+
+- the concrete 600–800-root core list, form assignments, and namespace naming scheme (Phase 4);
+- solver-export formats and the JSON/YAML envelope schema (Phase 3/5);
+- final pinned model checkpoints/revisions and any benchmark language substitutions (French for
+  Spanish or Polish for Russian) if data availability requires them (Phase 6/7).

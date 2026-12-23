@@ -23,7 +23,7 @@ Interlingua (working name) is a designed language and tooling project. A documen
 
 ## Status
 
-Design phase. There is no stable language specification, lexicon, or implementation yet. The detailed design plan, resolved design questions, architecture, roadmap, and remaining specification choices are in [docs/plan.md](docs/plan.md).
+Phase 0 design baseline complete. The resolved design decisions are in [docs/plan.md](docs/plan.md); the internal specification v0.1 (interim, not stable for public release) is in [docs/spec/v0.1/spec.md](docs/spec/v0.1/spec.md) with AST schema v0, and the evaluated replacement-name shortlist is in [docs/naming.md](docs/naming.md). There is no stable public language specification, lexicon, or implementation yet.
 
 **Working name:** "Interlingua" is a placeholder. It collides with the 1951 IALA Interlingua (ISO 639-1 `ia`) and creates unwanted model priors. The project will be renamed and checked for package and naming collisions before any public release.
 
