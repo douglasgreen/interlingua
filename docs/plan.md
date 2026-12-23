@@ -1,6 +1,6 @@
-# Interlingua Design Plan
+# Interlingua Design Plan (working name)
 
-Status: Draft, design phase. This document defines the goals, constraints, provisional design, technical architecture, evaluation strategy, and roadmap for the project. Concrete linguistic choices marked **provisional** are starting points for specification work and remain open to revision.
+Status: Draft, design phase. This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; concrete markers, words, and forms used as examples are illustrative unless explicitly adopted. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
 
 ## 1. Purpose and Scope
 
@@ -12,11 +12,11 @@ A translation pipeline uses it as follows:
 source document (any language)
         │  LLM or human translates
         ▼
-Interlingua document
-        │  deterministic parser
+Interlingua document (plain Markdown prose + optional metadata sidecar)
+        │  deterministic parser and canonicalizer
         ▼
-semantic AST
-        │  logic / consistency checker
+canonical semantic AST
+        │  bounded logic / consistency checker
         ▼
 verified semantic representation
         │  LLM or human renders
@@ -27,28 +27,30 @@ target document(s) (any language)
 The language should be:
 
 - **Expansive but not maximalist.** Broad enough for general documents, not an attempt to encode every philosophical distinction or every affix found in natural languages.
-- **Unambiguous at the grammatical level.** One valid sentence yields exactly one parse and one semantic structure.
+- **Unambiguous at the grammatical level.** Every valid sentence yields exactly one parse, and every licensed reordering yields the same canonical semantic structure as its neutral-order counterpart.
 - **Explicit about unknowns.** Categories that natural languages force differently can be marked as unspecified instead of hallucinated.
 - **Regular and compositional.** A small root inventory plus productive derivation covers a large vocabulary with no exceptions.
-- **Human-readable and speakable.** ASCII spelling, Esperanto-like phonology, normal word lengths, and straightforward pronunciation.
-- **Machine-friendly.** Designed with tokenizer efficiency, deterministic parsing, and solver-checkable semantics in mind.
+- **Human-readable and speakable.** Native vocabulary uses ASCII spelling, an Esperanto-like phonology, normal word lengths, and straightforward pronunciation. Proper names and quoted foreign literals may preserve original Unicode.
+- **Machine-friendly.** Designed with tokenizer efficiency, deterministic parsing, canonical AST normalization, and bounded solver-checkable semantics in mind.
 
 ### Non-goals
 
 - Replacing natural languages for literature, poetry, or casual conversation.
 - Encoding maximal detail (for example, Ithkuil-style density) at the cost of fluency.
 - Mapping natural-language semantics with complete mathematical precision. The forbidden area is *avoidable* ambiguity; real-world vagueness is represented explicitly as `unspec` or as a stated assumption.
-- Borrowing vocabulary from natural languages. Only proper names are borrowed, under a strict morphological tag.
-- Building a general theorem prover for arbitrary prose. The logic checker verifies a bounded, well-defined semantic core.
+- Borrowing common vocabulary from natural languages as native roots. Only proper names are borrowed, and they are structurally delimited; quoted foreign literal words are explicitly marked as non-native.
+- Building a general theorem prover for arbitrary prose or encoding commonsense axioms in the language specification. The logic checker verifies a bounded, well-defined semantic core; stronger domain rules are an optional external layer.
 
 ## 2. Design Principles
 
-1. **Syntax is formal; semantics is bounded.** The grammar guarantees a unique parse tree. A defined semantic layer translates the AST into event/predicate logic and checks structural and logical constraints.
+1. **Canonical grammar; bounded semantics.** The neutral clause order is SVO. Any argument or adjunct outside its canonical slot requires explicit role/attachment marking. The parser normalizes every licensed surface order to one canonical AST, and semantics is a bounded event/predicate representation.
 2. **Explicit `unspec` everywhere a natural language varies.** Every optional grammatical category has an explicit unspecified value. Untranslated silence must stay silent rather than becoming a guessed default.
-3. **Morphology has no exceptions.** Roots belong to regular classes; derivation and inflection are productive and predictable.
-4. **Roots are arbitrary only at the bottom.** The mapping from sound to root is conventional, but all composition above the root level is rule-governed. Root selection is driven by cross-linguistic frequency and usability, not by European bias.
+3. **Morphology has no exceptions, and affixes stay bounded.** Roots belong to regular classes; derivation and inflection are productive and predictable. Bound suffixes handle only word class, tense/aspect, number, and derivation; clause-level operators and structural markers are free particles.
+4. **Roots are arbitrary only at the bottom.** The mapping from sound to root is conventional, but all composition above the root level is rule-governed. Root forms are optimized for frequency, length, separation, and tokenizer cost—not for encoding semantic taxonomies.
 5. **Optimize for the whole loop, not just the spec.** Lexicon and grammar choices are tested against LLM tokenizers, round-trip translation fidelity, and human readability.
 6. **Fixtures and tests precede corpus scale.** Every rule needs positive and negative conformance examples so parser and checker behavior is reproducible.
+7. **Plain prose first; metadata optional.** Plain Interlingua prose in Markdown is the official preference and remains the source of truth. Structured metadata belongs in an optional JSON/YAML sidecar envelope, never as required JSON braces in spoken-like prose.
+8. **Names are structural data, not casing.** Proper names carry an explicit structural marker, may retain original Unicode spelling, and are opaque to morphology. Capitalization never carries grammatical meaning in native text.
 
 ## 3. Background: Lessons from Prior Art
 
@@ -61,66 +63,83 @@ The language should be:
 Key consequences carried into this plan:
 
 - Grammatical unambiguity is achievable; word-sense fuzziness is a separate problem handled by explicit definitions and `unspec`.
-- Borrowed roots trade systematicity and neutrality for familiarity. Here that trade is refused for common vocabulary and accepted only for proper names.
-- Human working memory is a real constraint. The surface grammar should be predictable and locally parseable, avoiding deeply nested mandatory scope markers.
+- Borrowed roots trade systematicity and neutrality for familiarity. Here that trade is refused for common vocabulary and accepted only for structurally marked proper names and quoted foreign literals.
+- Human working memory is a real constraint. The surface grammar should be predictable and locally parseable, with a canonical order rather than deeply nested mandatory scope markers.
 - Verb/root predicate design (which concepts are atomic, how many roles they take) is a design decision, not a purely objective one; it must be documented, versioned, and evaluated empirically.
+- Flattening non-Latin-script names into ASCII is lossy for round-trip translation. Original spelling must be preserved for proper names and foreign literal words rather than discarded.
 
-## 4. Provisional Language Design
+## 4. Language Design Baseline
 
-This section is a baseline for the first specification. Items marked **provisional** are expected to change during Phase 0–1.
+This section records the adopted baseline after the ten-question design review. Concrete marker spellings, word examples, suffixes, and glosses below are illustrative unless explicitly adopted; they do not reserve lexicon entries or select grammatical markers. Remaining specification choices are listed in Section 10.2.
 
 ### 4.1 Phonology and Orthography
 
-- **Pure ASCII.** Every character is printable 7-bit ASCII; no diacritics.
+- **Native vocabulary is ASCII.** Every native word, affix, and particle uses printable 7-bit ASCII with no diacritics. UTF-8 is permitted only inside structurally delimited proper-name spans and explicitly quoted foreign literal spans, whose contents are preserved opaquely by the parser.
 - **Vowels:** `a e i o u`, with Esperanto-like qualities /a e i o u/.
-- **Consonants:** Esperanto-like inventory mapped to ASCII. Provisional mapping:
-  - `/tʃ/` → `ch`, `/ʃ/` → `sh`, `/ʒ/` → `zh`, `/dʒ/` → `jh` (alternative under consideration: `dj`), `/x/` → either omitted or `kh` (provisional recommendation: omit `/x/`).
-  - `j` → `/j/` (as in Esperanto), `w` → `/w/` (replacing Esperanto `ŭ`).
-  - Single letters are pronounced as in Esperanto: `c` never appears alone, only in digraphs; `h` is `/h/`.
-- **Digraph integrity.** Digraphs must never be ambiguous across syllable or morpheme boundaries. The phonotactics will prohibit sequences such as `s` + `h` across a boundary unless they form the `sh` phoneme; alternatively, a separator rule will be specified and tested.
+- **Consonants and digraphs:**
+  - `/tʃ/` → `ch`, `/ʃ/` → `sh`, `/ʒ/` → `zh`, `/dʒ/` → `j`, `/j/` → `y`, `/ts/` → `ts`, and `/w/` → `w` (replacing Esperanto `ŭ`).
+  - `/x/` (`kh`) is dropped entirely from the language.
+  - Single consonants other than the remapped letters follow Esperanto-like values. The letter `c` does not stand alone; `/ts/` is spelled `ts` for transparency to readers and tokenizers.
+- **Digraph integrity.** Digraphs (`ch`, `sh`, `zh`, `ts`) must never be ambiguous across syllable or morpheme boundaries. Phonotactics or an explicit separator rule will prohibit conflicting consonant sequences; the rule must be specified and tested.
 - **Stress.** Regular and predictable, probably penultimate syllable by default; exceptions, if any, will be marked with an explicit orthographic device rather than lexical knowledge.
 - **Word shape.** Normal-length words using regular syllable templates (`CV`, `CVC`, `CVCV`, etc.). A word generator validates all candidate forms against phonotactics and the target LLM tokenizers.
-- **Proper names.** Borrowed names receive a consistent ASCII transliteration and an explicit tag (for example a marker particle or prefix such as `na-`), so they can never collide with roots or grammatical words. Names are opaque to morphology.
+- **Case.** Native vocabulary is logically lowercase, and capitalization is never grammatical. Sentence-initial capitalization in user input is accepted as cosmetic typography and stripped or normalized by the parser. Case is preserved only inside structurally delimited proper-name and quoted-literal spans.
+- **Proper names and foreign literals.** Proper names are introduced by a dedicated structural marker—a prefix or particle, never capitalization alone—so they cannot collide with roots or grammatical words. Multiword names use a chained-hyphen convention after the marker; the exact marker spelling and hyphen grammar are specification choices. Names are opaque to morphology and may retain original Unicode spelling. If a name is rendered in an ASCII transliteration, its original spelling must be preserved in a footnote or envelope entity mapping so round-trip rendering is lossless. Literal words quoted from a foreign language likewise use an explicit quotation/delimiter syntax and may retain UTF-8; quoted literals are never parsed as native vocabulary.
 
 ### 4.2 Morphology
 
-- **Root classes and word classes.** Every root has a lexical category and a regular surface form. Provisional baseline: word-class marking by suffix (Esperanto-style but exception-free) combined with a small set of uninflected grammatical particles.
+- **Root classes and word classes.** Every root belongs to a small set of regular word classes marked by bound suffixes, paired with a closed class of free grammatical particles. The core suffix inventory is minimal: noun/entity, verb/predicate, modifier, and adverbial/adjunct, with a numeric/unit class as the optional fifth.
+- **Hard suffix/particle boundary.**
+  - **Bound suffixes** are limited to word class, tense/aspect, number, and derivation.
+  - **Free particles** (including pre-phrase particles) handle clause structure, negation, mood, evidentiality, role markers, logical connectives, quantifier scope, and comparable operator-level categories.
 - **Derivational system.** Productive affixes for common semantic operations: agent/actor, action, place, instrument, result, collective, opposite, diminutive/augmentative, resemblance, and so on. Derivation is compositional and type-checked: only valid combinations are accepted.
 - **No grammatical gender.** No noun classes unless proven necessary; animacy and gender can be expressed lexically or optionally when a language requires them downstream.
-- **Optional inflection with explicit `unspec`.** Number, tense, aspect, evidentiality, politeness, clusivity, and similar categories have explicit markers and an explicit unspecified value. Untagged forms are either a stated neutral value or `unspec` according to the spec; the default must be unambiguous.
-- **Regularity guarantee.** The morphology engine generates every legal form and rejects every illegal one. There are no irregular paradigms.
+- **Optional inflection with explicit `unspec`.** Number and tense/aspect, as bound suffixes, and clause-level categories such as evidentiality, politeness, and clusivity, as free particles, have explicit markers and an explicit unspecified value. Untagged forms are either a stated neutral value or `unspec` according to the spec; the default must be unambiguous.
+- **Regularity guarantee.** The morphology engine generates every legal form and rejects every illegal one. There are no irregular paradigms, and the suffix/particle boundary is enforced mechanically.
 
 ### 4.3 Syntax and Semantics
 
-- **Unambiguous grammar.** The full grammar will be written in a machine-readable formalism (Lark grammar for the reference implementation, with a Tree-sitter grammar for editor tooling). Every valid token stream has exactly one parse. Ambiguity is a language bug.
+- **Canonical order and role marking.** The neutral clause order is **SVO**, and SVO is the canonical input order rather than merely a preference. Whenever an argument moves out of its canonical slot (for example, a fronted topic) or an adjunct attachment is otherwise ambiguous, explicit role/attachment markers are required. The parser accepts licensed reorderings and normalizes every one into the exact same canonical AST as the neutral-order form.
+- **Unambiguous grammar.** The full grammar will be written in a machine-readable formalism (Lark grammar for the reference implementation, with a Tree-sitter grammar for editor tooling). Every valid token stream has exactly one parse, and parsing plus semantic compilation produces exactly one canonical AST per sentence. Ambiguity is a language bug.
 - **Semantic core.** Sentences represent events, entities, times, and propositions. A provisional predicate frame includes:
   - predicate/event type and arguments with thematic roles (agent, patient, recipient, experiencer, instrument, location, time, cause, purpose, etc.);
   - quantification and scope;
   - negation;
   - tense, aspect, and modality;
   - speakers, clause type (assertion, question, command), and explicit `unspec` values.
-- **Explicit scope and anaphora.** Pronouns and anaphoric expressions must resolve to an accessible antecedent or be marked unresolvable; quantifier scope and negation scope have defined syntax and a deterministic reading. Optional explicit reference tags can handle hard discourse cases.
+- **Explicit scope and anaphora.** Pronouns and anaphoric expressions must resolve to exactly one accessible antecedent, or carry an explicit reference tag or unresolved/deictic marker recognized by the checker. Dangling or ambiguous references are errors. Quantifier scope and negation scope have defined syntax and a deterministic reading; optional explicit reference tags handle difficult discourse cases.
+- **Document-local consistency.** Declared facts and attributes within a document are checked for explicit contradictions. Open-world inference and commonsense entailment are outside the core semantic contract.
 - **Discourse features.** Cross-linguistically variable categories—evidentiality, clusivity, honorifics/politeness, definiteness, countability—are represented in the AST when marked and set to `unspec` when not.
-- **Default word order vs. role marking.** Provisional baseline: a neutral configurational order for readability, with explicit role markers available for flexible order and fronting. This is a major design choice to confirm (see Open Questions).
 
 ### 4.4 Lexicon and Vocabulary Growth
 
-- **Two-tier root inventory.**
-  - *Core tier:* roughly 500–1,200 high-frequency concepts, small enough to fit in a model prompt or cached context and to be learned quickly.
-  - *Extended tier:* roughly 1,500–4,000 atomic roots total, chosen for broad cross-linguistic coverage and combined with derivation to cover tens of thousands of concepts.
-- **Concept selection by cross-lingual mining.** Use multilingual sentence embeddings, WordNet, ConceptNet, and Universal Dependencies across typologically diverse languages (e.g., English, Mandarin, Arabic, Japanese, Swahili, Turkish, Indonesian, Russian) to find concepts frequent across language families and to avoid European overrepresentation.
-- **Form assignment.** Shorter, simpler words are assigned to more frequent roots using frequency and tokenizer-cost optimization. Candidate forms are scored against the target LLM tokenizer, preferring roots that tokenize into few pieces.
-- **No loanwords except names.** Common vocabulary is a priori. Proper names are tagged and may be transliterated; the tagging keeps them out of lexical and morphological processing.
-- **Lexicon as data.** Roots, glosses, roles, derived forms, and examples live in versioned data files with a documented schema, not hard-coded in source.
+- **Two-tier root inventory; v1 ships Core only.**
+  - *Core tier (v1):* roughly **600–800** high-frequency concepts, small enough to fit in a single LLM system prompt or cacheable context and to prove compounding and derivation before lexical expansion.
+  - *Extended tier (later):* growing toward roughly **1,500–4,000** atomic roots total, added only after the core grammar and derivation rules have been validated.
+- **Versioned, namespaced registry.** The lexicon is a versioned registry (`v0.1`, `v0.2`, and so on) with explicit namespace rules defined before extended roots are added, so new roots cannot collide with existing roots or derived compounds. Every document or envelope records the lexicon version it expects.
+- **Concept selection by cross-lingual mining.** Use multilingual sentence embeddings, WordNet, ConceptNet, and Universal Dependencies across typologically diverse languages (including the benchmark languages in Section 5.4) to find concepts frequent across language families and to avoid European overrepresentation.
+- **Form assignment with light constraints.** Optimize roots primarily for:
+  1. **Zipf-weighted length:** shortest roots for the most frequent concepts.
+  2. **Minimum edit-distance separation:** antonyms and co-hyponyms (for example *buy/sell*, *left/right*, *hot/cold*, *increase/decrease*) must be maximally distinct in spelling and sound so a typo or token slip cannot silently flip meaning.
+  3. **Tokenizer compactness:** score candidate strings against the target model tokenizers in Section 5.4 and prefer roots that tokenize into few pieces.
+  At most, reserve one subtle phonological cue for broad meta-classes (for example, grammatical particles versus content roots). Do **not** encode biological taxonomies or semantic fields into root shapes.
+- **No loanwords except names.** Common vocabulary is a priori and ASCII. Proper names are structurally tagged, opaque to morphology, and may retain original Unicode spelling; quoted foreign literal words are explicitly delimited and do not enter the native lexicon.
+- **Lexicon as data.** Roots, affixes, glosses, roles, derived forms, namespaces, versions, and examples live in versioned data files with a documented schema, not hard-coded in source.
 
 ### 4.5 Document Layer
 
 Because the primary use is document translation, the language must represent more than isolated sentences:
 
-- **Structure:** headings, paragraphs, lists, tables, captions, footnotes, quotations, and code or inline literals preserved with minimal markup.
-- **Entities and data:** names, dates, times, numbers, units, and identifiers with unambiguous canonical forms.
+- **Required format.** Plain Interlingua prose is the required, human-facing source of truth; **Markdown is the official preference for plain-prose documents**. Prose contains no required JSON braces, so it remains readable, speakable, and standalone.
+- **Structure:** headings, paragraphs, lists, tables, captions, footnotes, quotations, and code or inline literals preserved with minimal markup. Quoted words or foreign literal strings use an explicit delimiter so they cannot be confused with native vocabulary.
+- **Entities and data:** structurally marked names, dates, times, numbers, units, and identifiers with unambiguous canonical forms. Names may retain original Unicode; transliterated names keep a link to their original spelling.
 - **Discourse:** document-level reference tracking, speaker/addressee context, register, and explicit markers for untranslatable or uncertain passages.
-- **Interchange envelope (provisional):** plain Interlingua prose remains the readable source of truth; an optional JSON envelope carries metadata (source language, document structure, confidence/assumption annotations) and references the same AST schema used by the parser.
+- **Optional interchange envelope:** an optional **JSON or YAML sidecar envelope** accompanies the prose for automated pipelines. It never replaces the plain prose and is not required for standalone prose or speech. The envelope records:
+  - language specification version (`lang_version`) and lexicon version (`lexicon_version`);
+  - source language code and document-level defaults (register/politeness, domain);
+  - an **entity table** mapping each structural name alias to its original Unicode spelling/script, type, stated gender, or `unspec`;
+  - parser/AST warnings and explicit `unspec` flags surfaced during translation and checking;
+  - references to the shared canonical AST schema and document identifiers.
 
 ## 5. Technical Architecture
 
@@ -128,13 +147,13 @@ Because the primary use is document translation, the language must represent mor
 
 | Component | Responsibility | Likely technology |
 | :--- | :--- | :--- |
-| Phonology/orthography engine | Validate and generate legal words; transliterate names | Python |
-| Lexicon store | Versioned roots, affixes, glosses, examples, roles | YAML/JSON + JSON Schema |
-| Morphology engine | Inflect, derive, validate morpheme combinations | Python |
-| Parser | Deterministic parse of Interlingua text to syntax tree | Lark (reference), Tree-sitter (tooling) |
+| Phonology/orthography engine | Validate and generate native ASCII words; validate structural name and quoted-literal spans without corrupting Unicode | Python |
+| Lexicon store | Versioned, namespaced roots, affixes, glosses, examples, roles | YAML/JSON + JSON Schema |
+| Morphology engine | Inflect, derive, validate morpheme combinations and suffix/particle boundaries | Python |
+| Parser | Deterministic parse of Interlingua text to syntax tree and canonicalized order | Lark (reference), Tree-sitter (tooling) |
 | Semantic compiler | Convert syntax tree to canonical semantic AST | Python + JSON Schema |
-| Logic checker | Type/valency checks, consistency and constraint checking | Z3 (with Pyke/Prover9 if needed) |
-| Tokenizer evaluator | Score lexicon forms against LLM tokenizers | Python + Hugging Face tokenizers |
+| Logic checker | Mandatory bounded validations; optional export to external solvers | Python validators; optional Z3/SMT/Prolog adapters |
+| Tokenizer evaluator | Score lexicon forms against target LLM tokenizers | Python + Hugging Face tokenizers |
 | Corpus generator | Produce synthetic Interlingua and parallel training data | Python + LLMs |
 | Round-trip harness | Run source → Interlingua → check → target benchmarks | Python |
 | Model training | LoRA fine-tuning for translation into/out of Interlingua | PyTorch + Hugging Face/PEFT |
@@ -146,29 +165,57 @@ The semantic AST is the contract between parsing, checking, and translation. It 
 
 - typed nodes for events/predicates, entities, references, times, quantities, propositions, and discourse relations;
 - explicit attachment of `unspec` values and assumptions;
-- stable identifiers for resolvable references and names.
+- stable identifiers for resolvable references and names;
+- canonical ordering and role labels, independent of surface word order.
 
-The checker runs deterministic validations:
+The **v1 ceiling is a bounded event/predicate AST** with deterministic consistency checks, not full first-order entailment. The mandatory checker gate validates:
 
-1. Every sentence parses exactly once; parser ambiguity is a test failure.
-2. Morphological and type/valency constraints pass (for example, an argument role not permitted by a predicate is rejected).
-3. References resolve within scope, or are flagged as unresolved.
-4. Logical constraints translate into a solver query; contradictions and impossible constraints are reported with the relevant AST nodes.
-5. `unspec` markers survive compile/round-trip unchanged unless a downstream translation explicitly chooses a target-language default and records that choice.
+1. **Syntax and parse uniqueness.** Every sentence parses exactly once, and every licensed reordering normalizes to the exact same canonical AST as its canonical SVO counterpart.
+2. **Predicate valency.** Required and optional roles are filled or explicitly marked `unspec`; argument roles not permitted by a predicate are rejected.
+3. **Referent and anaphora resolution.** Every pronoun or anaphor resolves to one accessible antecedent or an explicit unresolved/deictic marker; dangling or ambiguous entities fail.
+4. **Scope and polarity consistency.** Negation, quantifiers, modality, and time/tense ordering have a deterministic reading and do not contradict one another.
+5. **Document-local contradiction checks.** Explicitly declared facts and attributes within the document are checked for conflicts.
+6. **`unspec` preservation.** `unspec` markers survive compile/round-trip unchanged unless a downstream translation explicitly chooses a target-language default and records that choice.
 
-The first solver target is **bounded first-order/event-semantics checking**, not open-ended theorem proving. The logic backend will be pluggable so Z3 is the default and stronger provers remain possible.
+The checker does not attempt open-world theorem proving: proving "Bill is in Paris, therefore Bill is in France" would require external world knowledge that does not belong in the language spec. An **optional export layer to Z3 / SMT / Prolog** lets domain-specific applications (for example legal contracts or technical specifications) supply their own rules when stronger entailment or consistency checking is needed. External rules and their results are annotated separately from the core AST.
 
 ### 5.3 LLM and ML Loop
 
 The project treats the language and the models as a co-designed system:
 
 - **Synthetic corpus.** Generate large parallel corpora of documents ↔ Interlingua from multilingual sources, using deterministic grammar generation and LLM translation filtered by the parser and checker. Rejected or altered outputs become training/feedback signal.
-- **Round-trip benchmark.** `source → LLM → Interlingua → parser/checker → LLM → target`. Score formal validity (parse/check pass rates) and semantic fidelity (COMET/embedding similarity against the source) plus targeted probes for pronouns, tense/aspect, modality, negation, quantification, evidentiality, clusivity, names, and numbers.
-- **Cold-start strategy.** Two tracks: (a) prompt-sized core lexicon and compact grammar for off-the-shelf models; (b) fine-tuning an open-weight model (for example Qwen, Llama, or Gemma class) with LoRA on verified synthetic parallel data.
-- **Tokenizer optimization.** Test candidate vocabulary against target LLM tokenizers during word generation; favor compact tokenization or extend embeddings with dedicated root tokens when fine-tuning.
+- **Round-trip benchmark.** `source → LLM → Interlingua → parser/checker → LLM → target`. Score formal validity (parse/check pass rates) and semantic fidelity (COMET/embedding similarity against the source) plus targeted probes for pronouns, tense/aspect, modality, negation, quantification, evidentiality, clusivity, names, numbers, and foreign literals.
+- **Cold-start strategy.** Two tracks: (a) a prompt-sized 600–800-root core lexicon and compact grammar for off-the-shelf models; (b) LoRA fine-tuning of the primary open-weight models in Section 5.4 on verified synthetic parallel data.
+- **Tokenizer optimization.** Test candidate vocabulary against target model tokenizers during word generation; favor compact tokenization or extend embeddings with dedicated root tokens when fine-tuning.
 - **Optimization loop.** Use prompt optimization (e.g., DSPy), evolutionary search over candidate grammar markers and root forms, and fine-tuning to reduce translation drift. Guard against overfitting by holding out languages, models, and document domains.
 
+### 5.4 Target Models and Benchmark Languages
+
+The initial model suite is chosen for single-GPU-friendly fine-tuning and strong multilingual structured-output behavior (late 2026 baseline; exact checkpoints, revisions, and licenses are verified when experiments are pinned):
+
+- **Primary fine-tuning targets:** **Qwen3.5 (4B or 9B)** and **Gemma 4 (E4B or 12B)**.
+- **Lead stronger open-weight teacher / zero-shot baseline:** **Qwen3.6-27B** (Apache 2.0).
+- **Additional stronger baseline:** **Gemma 4 27B**.
+- **Optional European-weighted cross-check:** **Ministral 3 8B** (Apache 2.0).
+
+The first benchmark language set consists of eight typologically diverse source/target languages chosen to expose different grammatical blind spots:
+
+| # | Language | Primary stress tests |
+| :--- | :--- | :--- |
+| 1 | English | Analytic SVO baseline; lacks grammatical gender, clusivity, evidentiality |
+| 2 | Spanish (French may substitute) | Romance; grammatical gender, T/V formality |
+| 3 | Russian (Polish may substitute) | Slavic; rich case system, verbal aspect, flexible order |
+| 4 | Arabic (Modern Standard) | Semitic, right-to-left non-Latin script; dual number, gender, morphology |
+| 5 | Mandarin Chinese | Logographic script, isolating and topic-prominent syntax, classifiers, tenseless aspect |
+| 6 | Japanese | SOV, heavy pro-drop, politeness/honorifics, unmarked number |
+| 7 | Turkish | Agglutinative SOV; explicit evidentiality (witnessed vs. hearsay) |
+| 8 | Swahili | Bantu noun classes; mid/low-resource representation |
+
+An extra clusivity stress test—**Tagalog** or **Indonesian**—is planned for v1.5.
+
 ## 6. Proposed Repository Layout
+
+Paths use the working name and will be renamed at the release gate.
 
 ```
 README.md
@@ -177,7 +224,7 @@ docs/
   plan.md
   spec/            # language specification once drafted
 grammar/
-  interlingua.lark # reference grammar
+  interlingua.lark # reference grammar (working-name path)
   tree-sitter/     # editor/tooling grammar
 src/interlingua/
   phonology.py
@@ -190,7 +237,7 @@ src/interlingua/
   corpus.py
   eval.py
 data/
-  lexicon/         # roots, affixes, names, glosses
+  lexicon/         # versioned, namespaced roots, affixes, names, glosses
   corpora/         # generated/benchmark data
 tests/
   conformance/     # positive/negative grammar and morphology cases
@@ -200,80 +247,112 @@ tests/
 
 ## 7. Evaluation Criteria
 
-- **Formal validity:** unique-parse rate, checker pass rate, and zero unresolved type/scope errors on the conformance suite.
-- **Semantic fidelity:** COMET or embedding similarity between source and back-translated text, plus per-feature probe accuracy (pronouns, tense/aspect, modality, negation, quantifiers, evidentiality, clusivity, politeness, names, numbers, dates, units).
+- **Formal validity:** unique-parse rate, canonical AST equivalence under licensed reordering, checker pass rate, and zero unresolved type/scope errors on the conformance suite.
+- **Semantic fidelity:** COMET or embedding similarity between source and back-translated text, plus per-feature probe accuracy (pronouns, tense/aspect, modality, negation, quantifiers, evidentiality, clusivity, politeness, names, numbers, dates, units, quoted literals).
 - **Translation efficiency:** tokens per source sentence, tokenizer fertility of Interlingua words, and latency/cost of the pipeline.
-- **Vocabulary coverage:** percentage of concepts in held-out documents expressible from the core and extended lexicons with derivation.
+- **Vocabulary coverage:** percentage of concepts in held-out documents expressible from the v1 core lexicon and derivation; later, coverage with the extended tier.
 - **Human usability:** phonotactic legality, word length distribution, reading/pronunciation tests, and (where feasible) small learnability trials.
-- **Robustness:** performance across diverse source and target languages, held-out domains, and multiple models.
+- **Robustness:** performance across the benchmark languages in Section 5.4, held-out domains, and the target model suite.
 
 ## 8. Roadmap and Milestones
 
 ### Phase 0 — Decisions and Specification v0.1
-Resolve the open questions below. Draft a short specification covering phonology, morphology, syntax, `unspec` policy, and name handling. Define AST schema v0.
+Record the resolved design decisions (this document), draft a short specification covering phonology, morphology, canonical SVO grammar and role marking, `unspec` policy, structural name/literal handling, AST schema v0, and draft a shortlist of candidate replacement names with availability checks.
 
-*Exit criteria:* specification v0.1 published; major design options decided and recorded.
+*Exit criteria:* decisions recorded; specification v0.1 completed and versioned internally; naming candidates evaluated under Section 10.1.
 
 ### Phase 1 — Phonology, Orthography, and Morphology Prototype
-Implement the phonology/word validator, name transliteration rules, root/affix schema, and a morphology engine that generates and validates forms.
+Implement the native ASCII phonology/word validator, `y`/`j` consonant mapping and dropped `/x/`, structural name and quoted-literal parsing with Unicode preservation, transliteration-to-original mapping, root/affix schema, and a morphology engine that generates and validates forms and enforces the suffix/particle boundary.
 
-*Exit criteria:* 100% of conformance cases pass; sample lexicon and sample sentences are readable, ASCII-only, and valid.
+*Exit criteria:* 100% of conformance cases pass; sample lexicon and sample sentences are readable and valid; native words are ASCII; Unicode names and quoted literals round-trip without loss.
 
 ### Phase 2 — Grammar and Parser
-Write the Lark grammar, build the deterministic parser, and implement syntax-tree-to-AST compilation. Add positive/negative conformance tests including ambiguity checks.
+Write the Lark grammar with canonical SVO order and explicit role marking for reordered arguments and ambiguous adjuncts, build the deterministic parser, and implement syntax-tree-to-canonical-AST compilation. Add positive/negative conformance tests including ambiguity and reordering-normalization checks.
 
-*Exit criteria:* unique parse on all valid test sentences; parser rejects every malformed case; AST schema verified.
+*Exit criteria:* unique parse on all valid test sentences; parser rejects every malformed case; licensed reorderings compile to the same canonical AST as neutral order; AST schema verified.
 
 ### Phase 3 — Logic Checker
-Implement AST validation, reference/scope checking, and solver-backed consistency checks.
+Implement canonical AST validation, valency checks, reference/scope checking, document-local contradiction checks, and optional solver export adapters.
 
-*Exit criteria:* targeted tests for contradictions, valency errors, dangling pronouns, scope, negation, and `unspec` preservation pass.
+*Exit criteria:* targeted tests for parse uniqueness, contradictions, valency errors, dangling/ambiguous references, scope, negation, and `unspec` preservation pass; external solver export is opt-in and documented.
 
 ### Phase 4 — Core Lexicon and Derivation Coverage
-Run cross-linguistic concept mining, assemble the tiered root inventory, assign forms with frequency and tokenizer optimization, and expand derived vocabulary.
+Run cross-linguistic concept mining, assemble the 600–800-root v1 core lexicon, establish the versioned namespace registry, assign forms with Zipf length, minimum edit-distance separation, and target-tokenizer optimization, and expand derived vocabulary.
 
-*Exit criteria:* coverage target met on a held-out document sample; tokenizer and word-length reports generated.
+*Exit criteria:* coverage target met on a held-out document sample; v1 is core-only; tokenizer, word-length, and edit-distance reports generated; no root-form collisions.
 
 ### Phase 5 — Document Translation Pipeline and Benchmark
-Build the document wrapper/envelope, synthetic corpus generation, and the round-trip harness with an off-the-shelf LLM baseline (prompt-sized core lexicon).
+Build the plain-Markdown document wrapper with optional JSON/YAML metadata sidecar, synthetic corpus generation, and the round-trip harness with an off-the-shelf LLM baseline (prompt-sized core lexicon) across the eight benchmark languages in Section 5.4.
 
-*Exit criteria:* reproducible baseline metrics for formal validity and semantic fidelity across several source/target languages.
+*Exit criteria:* reproducible baseline metrics for formal validity and semantic fidelity across English, Spanish, Russian, Arabic (MSA), Mandarin Chinese, Japanese, Turkish, and Swahili; sidecar validates against its schema.
 
 ### Phase 6 — Fine-Tuning and Optimization
-Train LoRA adapters on verified synthetic data; run prompt/grammar/lexicon optimization loops; evaluate on held-out languages, domains, and models.
+Train LoRA adapters on verified synthetic data for Qwen3.5 4B/9B and Gemma 4 E4B/12B; evaluate Qwen3.6-27B and Gemma 4 27B as teachers/baselines and Ministral 3 8B as an optional cross-check; run prompt/grammar/lexicon optimization loops on held-out languages, domains, and models.
 
-*Exit criteria:* measurable improvement over baseline with no loss of formal validity; tokenizer and drift reports; final lexicon and grammar revisions.
+*Exit criteria:* measurable improvement over baseline with no loss of formal validity; tokenizer and drift reports; v1.5 grammar/lexicon revision proposals including Tagalog or Indonesian clusivity coverage.
 
 ### Phase 7 — Spec Freeze and Release Preparation
-Finalize reference grammar, dictionaries, tooling, and conformance suite. Human usability trial if possible.
+Select the final project name and complete the Section 10.1 rename gate before any public release. Finalize reference grammar, dictionaries, tooling, and conformance suite. Human usability trial if possible.
 
-*Exit criteria:* versioned specification, passing conformance suite, published models/tools, and release documentation.
+*Exit criteria:* final name cleared and all public identifiers renamed; versioned specification, passing conformance suite, published models/tools, and release documentation.
 
 ## 9. Risks and Mitigations
 
 | Risk | Mitigation |
 | :--- | :--- |
-| A priori vocabulary is hard for off-the-shelf LLMs (cold start) | Keep a prompt-sized core tier; generate synthetic parallel data; fine-tune an open model. |
-| Invented words tokenize poorly | Evaluate candidate forms against target tokenizers during word generation; consider embedding extension/special tokens when fine-tuning. |
+| A priori vocabulary is hard for off-the-shelf LLMs (cold start) | Keep a prompt-sized 600–800-root core tier; generate synthetic parallel data; fine-tune open models. |
+| Invented words tokenize poorly | Evaluate candidate forms against target tokenizers during word generation; balance against edit-distance separation; consider embedding extension/special tokens when fine-tuning. |
 | Over-specification forces hallucinated details; under-specification loses meaning | Mandatory explicit `unspec` for variable categories; do not silently resolve `unspec` during translation. |
-| Unambiguous grammar is hard for humans to speak | Prefer locally parseable, regular structures; explicit role markers only where needed; test human readability. |
-| Predicate/root design is subjective and can drift | Version the lexicon; document selection criteria; validate against multilingual frequency data and empirical benchmarks. |
-| Logic checking overpromises | Bound the semantic core; check structural/consistency constraints deterministically; make no claim of full natural-language theorem proving. |
-| Proper names break parsing or morphology | Strict name tag/party marker, fixed ASCII transliteration, and conformance tests mixing names with roots and affixes. |
+| Unambiguous grammar is hard for humans to speak | Canonical neutral SVO order; explicit role markers only when arguments move or adjunct attachment is ambiguous; test human readability. |
+| Reordered input causes parse drift or multiple ASTs | Normalize every licensed reordering to the same canonical AST; conformance tests assert identical AST output. |
+| Similar root forms are confused by typos, mishearing, or token slips | Minimum edit-distance constraints for antonyms and co-hyponyms; speech/typo tests; tokenizer-aware form selection. |
+| Predicate/root design is subjective and can drift | Version and namespace the lexicon; document selection criteria; validate against multilingual frequency data and empirical benchmarks. |
+| Logic checking overpromises | Bound the semantic core to event/predicate AST checks; make no claim of general theorem proving; offer optional Z3/SMT/Prolog export for external domain rules. |
+| Proper names break parsing or morphology, or transliteration is lossy | Structural name marker, opaque spans, original Unicode retention, and footnote/entity-table mapping for transliterations; conformance tests mixing names with roots and affixes. |
+| Quoted foreign literals are mistaken for native vocabulary | Explicit quote/delimiter syntax; parser treats literals as opaque; probes in benchmark. |
+| Working name collides with IALA Interlingua and leaks LLM priors | Release-blocking rename gate: distinct ASCII-friendly name, availability and registry checks, LLM prompt-leakage tests (Section 10.1). |
+| Sidecar metadata diverges from prose or AST | Validate the envelope against its schema and the shared canonical AST; plain prose remains the source of truth. |
 | Optimizing against one model overfits the language | Hold out models, languages, and domains; keep rules model-agnostic and grammar-first. |
 | Scope creep toward maximalism | Define core and extended tiers; require evaluation justification for new mandatory categories or roots. |
 
-## 10. Open Questions for Design Specificity
+## 10. Design Decision Record and Remaining Choices
 
-These decisions most affect the specification. Recommended defaults are given where a baseline is needed to start.
+The ten design questions are resolved as follows. Details appear in Sections 4–5.
 
-1. **Grammar architecture.** Should the language be predicate-centered with flexible order and explicit role markers (loglang style), configurational with a fixed neutral order (easier for humans/LLMs), or hybrid? *Provisional recommendation: hybrid—neutral configurational order, explicit roles available for flexibility.*
-2. **Word-class marking.** Ending-based morphology (Esperanto-style but regular) or shape/particle-based markers? *Provisional recommendation: regular suffix classes plus a small particle set.*
-3. **Vocabulary sizing.** Confirm the core/extended split, e.g. 500–1,200 core roots and 1,500–4,000 total. Should the first release target the core only?
-4. **Root form strategy.** Should roots be frequency-optimized arbitrary forms, or should phonological shape encode semantic fields/systematic classes for human memorability?
-5. **Formal logic depth.** Is a bounded event/predicate AST with consistency, valency, scope, and reference checks sufficient, or is stronger first-order reasoning/entailment required?
-6. **Phonology details.** Is `jh` acceptable for `/dʒ/` (vs `dj`), and should `/x/` (`kh`) be dropped entirely? What capitalization convention should names and sentence starts use?
-7. **Name marking.** Marker particle before names, dedicated prefix, or capitalization plus parser rule? How should non-Latin-script names be transliterated?
-8. **Document envelope.** Should plain Interlingua prose be the only required format, with an optional JSON envelope for structure/metadata, or should documents always use a lightweight structured wrapper?
-9. **Target models and languages.** Which open-weight models and which source/target language set define the first benchmark suite?
-10. **Working name.** Keep "Interlingua" despite the existing IALA Interlingua, or choose a distinct repository/language name before public release?
+| # | Topic | Decision |
+| :--- | :--- | :--- |
+| 1 | Grammar architecture | Hybrid with canonical neutral **SVO** order; explicit role/attachment markers for moved arguments or ambiguous adjuncts; parser normalizes every licensed reordering to the same canonical AST. |
+| 2 | Word-class marking | Regular suffix word classes plus a closed free-particle set; hard boundary between bound suffixes (class, tense/aspect, number, derivation) and operator/structure particles; minimal four-to-five suffix classes. |
+| 3 | Vocabulary sizing | 600–800 core roots for v1, shipped core-only; extended 1,500–4,000-root total later under a versioned, namespaced registry (`v0.1`, `v0.2`). |
+| 4 | Root form strategy | Frequency/Zipf-weighted length, minimum edit-distance separation for antonyms/co-hyponyms, and tokenizer compactness; no semantic taxonomy encoding, at most one subtle broad meta-class cue. |
+| 5 | Formal logic depth | Bounded event/predicate AST as the v1 ceiling; mandatory checks for parse uniqueness, valency, reference, scope/polarity, and document-local contradictions; optional Z3/SMT/Prolog export for external domain rules. |
+| 6 | Phonology details | `y` = `/j/`, `j` = `/dʒ/`, `ch`/`sh`/`zh`/`ts` digraphs, `/x/` dropped; native vocabulary logically lowercase with cosmetic sentence-start capitalization stripped, never semantic capitalization. |
+| 7 | Name marking and transliteration | Structural marker (never capitalization) with chained hyphens for multiword names; names and quoted foreign literals may retain UTF-8/original spelling; transliterations carry an original-spelling footnote or entity mapping; literals are explicitly quoted. |
+| 8 | Document envelope | Plain prose required, with Markdown the official preference; optional JSON/YAML sidecar for spec/lexicon versions, source language/defaults, Unicode entity table, warnings, and explicit `unspec` flags. |
+| 9 | Target models and languages | Qwen3.5 4B/9B and Gemma 4 E4B/12B as primary fine-tuning targets; Qwen3.6-27B lead teacher/baseline, Gemma 4 27B or Ministral 3 8B optional cross-checks; benchmark English, Spanish, Russian, Arabic (MSA), Mandarin, Japanese, Turkish, Swahili; add Tagalog/Indonesian for clusivity in v1.5 (Section 5.4). |
+| 10 | Working name | Retire "Interlingua" before public release; select a distinct, unused, ASCII-friendly name (ideally coined from v1 roots), check ISO 639, PyPI, GitHub, and conlang registries, and test for LLM prior leakage. |
+
+### 10.1 Final Name Release Gate
+
+"Interlingua" is a working name only. It is already the name of the 1951 IALA auxiliary language (ISO 639-1 `ia`), and LLMs have strong pretraining priors toward that language. Prompting a model to translate into "Interlingua" risks leaking Latinate IALA vocabulary into outputs and makes search, package names, and documentation ambiguous.
+
+Before any public release:
+
+1. Select a distinct, unused, ASCII-friendly name—ideally a short compound coined from v1 roots with a clear meaning.
+2. Check collisions against ISO 639 language codes, PyPI, GitHub, package registries, and constructed-language registries.
+3. Probe candidate names with the target LLMs for unwanted pretraining priors or language leakage.
+4. Rename the repository, package, docs, grammar files, and public identifiers, and record the final naming decision.
+
+No public package or release should ship under the name "Interlingua."
+
+### 10.2 Specification Choices Still Open
+
+These are implementation details, not reopened design questions:
+
+- exact structural proper-name marker spelling, particle/prefix syntax, and hyphen grammar (the illustrative `na-` form is not selected);
+- exact particle inventory and suffix forms for the minimal four-to-five word classes (illustrative examples are not selected);
+- exact quotation/delimiter syntax for foreign literal words and the footnote/entity-table mapping format for transliterated names;
+- exact stress rule and the full phonotactic boundary/separator rules for `ch`, `sh`, `zh`, and `ts`;
+- the concrete 600–800-root core list, form assignments, and namespace naming scheme;
+- exact canonical AST JSON schema, solver-export formats, and JSON/YAML envelope schema;
+- final pinned model checkpoints/revisions and any benchmark language substitutions (French for Spanish or Polish for Russian) if data availability requires them.

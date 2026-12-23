@@ -1,29 +1,31 @@
-# Interlingua
+# Interlingua (working name)
 
 A human-speakable, machine-checkable interlingua for document translation in the LLM era.
 
-Interlingua (working name) is a designed language and tooling project. A document in any natural language is translated into Interlingua as a semantic pivot; the Interlingua text is parsed and logically checked; the verified result is then rendered into target languages. The language is intentionally regular and explicit enough for deterministic parsing, while remaining phonetic, ASCII-only, and comfortable for people to read and speak.
+Interlingua (working name) is a designed language and tooling project. A document in any natural language is translated into Interlingua as a semantic pivot; the Interlingua text is parsed into a canonical semantic AST and checked; the verified result is then rendered into target languages. The language is intentionally regular and explicit enough for deterministic parsing, while remaining phonetic and comfortable for people to read and speak. Its native vocabulary is ASCII; structurally marked proper names and quoted foreign literals may retain their original Unicode spelling.
 
 ## Goals
 
-- **Unambiguous grammar.** Every valid sentence has exactly one parse, with a formal grammar that machines can check deterministically.
-- **Regular morphology.** No irregular verbs, arbitrary genders, or unpredictable inflection. Meaning is built compositionally from roots and productive derivational affixes.
-- **Expressive, not maximalist.** A compact core lexicon plus productive derivation covers general documents without trying to encode every conceivable distinction.
-- **Human-readable and speakable.** Normal-length words, predictable spelling and pronunciation, pure ASCII, and an Esperanto-like phoneme inventory.
-- **Almost entirely a priori vocabulary.** Only proper names are borrowed, and they are explicitly tagged and ASCII-transliterated. Everything else comes from a regular root system.
+- **Unambiguous grammar.** Every valid sentence has exactly one parse, with a formal grammar that machines can check deterministically. Flexible surface order is accepted only with explicit role marking and is normalized to one canonical SVO semantic AST.
+- **Regular morphology.** No irregular verbs, arbitrary genders, or unpredictable inflection. Meaning is built compositionally from roots and productive derivational affixes, with a hard boundary between bound suffixes and free grammatical particles.
+- **Expressive, not maximalist.** A compact v1 core lexicon of roughly 600–800 roots, plus productive derivation, covers general documents without trying to encode every conceivable distinction. The extended tier is added later under a versioned, namespaced registry.
+- **Human-readable and speakable.** Normal-length words, predictable spelling and pronunciation, ASCII native vocabulary, an Esperanto-like phoneme inventory without `/x/`, and names that preserve their original script.
+- **Almost entirely a priori vocabulary.** Only proper names are borrowed, and they are structurally tagged and opaque to morphology. Quoted foreign literal words are explicitly delimited; native vocabulary remains ASCII and a priori.
 - **Explicit underspecification.** Grammatical categories that vary across languages—number, gender, tense, evidentiality, clusivity, politeness, and so on—can be marked `unspec` rather than guessed.
-- **Machine-checkable meaning.** Sentences compile to a semantic AST representing predicates, roles, time, modality, quantification, negation, and scope, which is checked with a solver for contradictions, dangling references, and malformed claims.
+- **Machine-checkable meaning.** Sentences compile to a canonical event/predicate AST. A bounded checker validates parse uniqueness, predicate valency, reference resolution, scope and polarity, and document-local contradictions, with optional export to external solvers when a domain needs stronger rules.
 - **Chatbot-friendly by design.** Vocabulary, grammar, and model training are evaluated against real LLM tokenizers and round-trip translation benchmarks.
 
 ## How it fits together
 
-1. **Source → Interlingua.** An LLM (or a human) translates a source document into Interlingua, preserving structure and using explicit `unspec` where the source is silent.
-2. **Check.** A deterministic parser produces a semantic AST; a logic checker validates well-formedness and consistency.
+1. **Source → Interlingua.** An LLM (or a human) translates a source document into plain Interlingua prose (Markdown by preference, with an optional JSON/YAML metadata sidecar). The translator preserves structure and uses explicit `unspec` where the source is silent.
+2. **Check.** A deterministic parser produces a canonical semantic AST; a bounded logic checker validates well-formedness, reference and scope consistency, and document-local contradictions.
 3. **Interlingua → target.** An LLM (or a human) renders the checked Interlingua into one or more target languages without inventing missing information.
 
 ## Status
 
-Design phase. There is no stable language specification, lexicon, or implementation yet. The detailed design plan, architecture, roadmap, and open questions are in [docs/plan.md](docs/plan.md).
+Design phase. There is no stable language specification, lexicon, or implementation yet. The detailed design plan, resolved design questions, architecture, roadmap, and remaining specification choices are in [docs/plan.md](docs/plan.md).
+
+**Working name:** "Interlingua" is a placeholder. It collides with the 1951 IALA Interlingua (ISO 639-1 `ia`) and creates unwanted model priors. The project will be renamed and checked for package and naming collisions before any public release.
 
 ## License
 
