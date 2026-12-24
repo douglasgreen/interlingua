@@ -40,4 +40,4 @@ schemas in `data/lexicon/schema/`.
 - Range/approximate quantities and calendar-date surface forms (envelope/tooling constructs in
   v0.2; possible future grammar revision).
 - Tree-sitter editor grammar and Markdown document wrapper (Phase 5/tooling).
-- Final project name and public identifier rename (Phase 7 release gate).
+- Final project name and public identifier rename (Phase 9 release gate).

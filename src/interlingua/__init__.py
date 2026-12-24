@@ -5,7 +5,7 @@ literals, the versioned lexicon schema/loader with the Phase 4 v1.0 core
 lexicon and namespace registry, morphology, the deterministic parser and
 canonical AST compiler (including class-N quantity/time phrases), and the
 bounded logic checker with opt-in solver exports. The working project name
-is a placeholder pending the Phase 7 rename gate.
+is a placeholder pending the Phase 9 rename gate.
 """
 
 from .ast import (

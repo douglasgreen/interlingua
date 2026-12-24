@@ -1,6 +1,6 @@
 # Interlingua Design Plan (working name)
 
-Status: Phases 0–4 complete (2026-12-23). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The ten open design questions have been reviewed and resolved; internal specification v0.2 is in `docs/spec/v0.2/spec.md` (v0.1 is archived). Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
+Status: Phases 0–4 complete (2026-12-23); roadmap refined 2026-12-24 with a bounded Phase 5, explicit stress-test and vocabulary-growth phases (Phases 6–7), fine-tuning (Phase 8), a 1.0 freeze gate (Phase 9), and ongoing post-1.0 versioned lexicon growth (Phase 10). This document defines the goals, constraints, resolved design baseline, technical architecture, evaluation strategy, and roadmap for the project. The original ten open design questions have been reviewed and resolved; internal specification v0.2 is in `docs/spec/v0.2/spec.md` (v0.1 is archived). Concrete markers, words, and forms used as examples in this plan are illustrative unless adopted by the specification. **"Interlingua" is a working name only; it must be replaced before public release (see Section 10.1).**
 
 ## 1. Purpose and Scope
 
@@ -115,17 +115,37 @@ This section records the adopted baseline after the ten-question design review. 
 ### 4.4 Lexicon and Vocabulary Growth
 
 - **Two-tier root inventory; v1 ships Core only.**
-  - *Core tier (v1):* roughly **600–800** high-frequency concepts, small enough to fit in a single LLM system prompt or cacheable context and to prove compounding and derivation before lexical expansion.
-  - *Extended tier (later):* growing toward roughly **1,500–4,000** atomic roots total, added only after the core grammar and derivation rules have been validated.
-- **Versioned, namespaced registry.** The lexicon is a versioned registry (`v0.1`, `v1.0`, and future versions) with explicit namespace rules defined before extended roots are added, so new roots cannot collide with existing roots or derived compounds. Every document or envelope records the lexicon version it expects.
+  - *Core tier (v1):* roughly **600–800** high-frequency concepts, small enough to fit in a single LLM system prompt or cacheable context and to validate productive derivation and composition before lexical expansion.
+  - *Extended tier (later):* growing toward roughly **1,500–4,000** atomic roots total, added in versioned batches only after the core grammar, growth policy, and derivation rules have been validated. The `extended` namespace is reserved for this tier; specialized vocabulary uses separately registered domain namespaces.
+- **Versioned, namespaced registry.** The lexicon is a versioned registry (`v0.1`, `v1.0`, and future versions) with explicit namespace rules defined before extended roots are added, so new roots cannot collide with existing roots, derived forms, or documented compounds. Every document or envelope records the lexicon version (and, when domain namespaces are used, the namespace bundle) it expects.
 - **Concept selection by cross-lingual mining.** Use multilingual sentence embeddings, WordNet, ConceptNet, and Universal Dependencies across typologically diverse languages (including the benchmark languages in Section 5.4) to find concepts frequent across language families and to avoid European overrepresentation.
 - **Form assignment with light constraints.** Optimize roots primarily for:
-  1. **Zipf-weighted length:** shortest roots for the most frequent concepts.
-  2. **Minimum edit-distance separation:** antonyms and co-hyponyms (for example *buy/sell*, *left/right*, *hot/cold*, *increase/decrease*) must be maximally distinct in spelling and sound so a typo or token slip cannot silently flip meaning.
+  1. **Zipf-weighted length:** shortest roots for the most frequent concepts; lower-frequency extended and domain roots use the longest permitted root shapes (3 syllables) so rare concepts never become very short words. Specialized terms are not introduced ahead of frequency/coverage evidence.
+  2. **Minimum edit-distance separation:** antonyms and co-hyponyms (for example *buy/sell*, *left/right*, *hot/cold*, *increase/decrease*) must be maximally distinct in spelling and sound so a typo, token slip, or mishearing cannot silently flip meaning.
   3. **Tokenizer compactness:** score candidate strings against the target model tokenizers in Section 5.4 and prefer roots that tokenize into few pieces.
   At most, reserve one subtle phonological cue for broad meta-classes (for example, grammatical particles versus content roots). Do **not** encode biological taxonomies or semantic fields into root shapes.
 - **No loanwords except names.** Common vocabulary is a priori and ASCII. Proper names are structurally tagged, opaque to morphology, and may retain original Unicode spelling; quoted foreign literal words are explicitly delimited and do not enter the native lexicon.
-- **Lexicon as data.** Roots, affixes, glosses, roles, derived forms, namespaces, versions, and examples live in versioned data files with a documented schema, not hard-coded in source.
+- **Lexicon as data.** Roots, affixes, glosses, roles, derived forms, lexical compounds, namespaces, versions, and examples live in versioned data files with a documented schema, not hard-coded in source.
+
+**Growth hierarchy: phrase first, root last.** For any meaning, the default order of expression is:
+
+1. an existing core root;
+2. a productive derivation from an existing root (`-da`, `-de`, `-fa`, `-fe`, and so on);
+3. a compositional phrase (modifier + head, role-marked adjunct, coordination, or an explicit descriptive paraphrase using existing vocabulary);
+4. a licensed lexical compound (only once the compounding policy below is specified);
+5. a structurally marked proper name (`zo ...`) or quoted foreign literal (`la{...}`) when the item is genuinely a name or foreign form;
+6. an explicitly flagged assumption, `unspec`, or gap record when no faithful expression is available;
+7. a new root in a versioned extended or domain namespace — only when the first six options fail or are materially ambiguous or unwieldy.
+
+**Compounding and root admission.** Spec v0.2 has no root-root compounding in bound morphology; current "compounds" are derived words and multiword phrases. Before 1.0, Phase 6/7 must decide between the default **phrase-first** policy (no bound compounds) and a regular bound-compound template. If bound compounds are admitted, the spec must fix constituent order/head direction, type rules, segmentation and stress, a semantic-relation policy, a compound length/readability bound, and collision checks. It must also choose between (a) productive compounds whose meaning is fully determined by a documented relation rule and usable without a lexicon entry, and (b) listed lexical compounds with an explicit gloss admitted to a lexicon release, treated as one lexeme with no competing reading. In either case:
+
+- *Compound admission test:* usage evidence shows the compound recurs across documents/translators, independent translators or models converge on one stable meaning, its formation is compositional and type-checks, it has no root/suffix/particle/derived-form collision, and it improves compactness or consistency over the phrase paraphrase. Registered compounds are added only in versioned batches with glosses and examples.
+- *New-root admission test:* the concept is atomic, recurrent, and general enough that derivation, compounding, and paraphrase are unavailable or materially lossy/ambiguous; it is not a proper name or foreign literal; and it warrants the lexical cost (tokenizer, edit-distance, length, predicate frame if class P). New roots are admitted in batches through the deterministic audit pipeline, never coined ad hoc during a translation run.
+- *Productivity validation:* `docs/reports/v1.0/derived-vocabulary.json` proves morphological generation and type-checking (19,930 legal depth-≤2 forms; 3,270 single-step round-trip checks), not semantic usefulness. Productivity is evaluated empirically by (1) deterministic generate/analyze/type-check and collision tests, (2) convergence of independent translators/models on the same derived or compound sense, (3) round-trip fidelity, (4) corpus frequency and length/token savings relative to a phrase, and (5) absence of ambiguity or confusing double derivation. Derivations/compound patterns that fail these checks are restricted or documented rather than treated as standard vocabulary.
+
+**Phonotactics and frequency-encoded length.** Keep strict **CV-only** syllables as the normative choice for v1.x; do not introduce consonant clusters or "easy consonant pairs" for extended or low-frequency vocabulary. CV-only capacity is not a bottleneck: after excluding the 28 bound-suffix syllables, the inventory permits about 10,000 two-syllable and 1.15 million three-syllable root shapes. Consonant pairs would complicate digraph integrity, syllabification, penultimate stress, suffix-boundary detection, tokenizer evaluation, and pronounceability, and would risk making rare words shorter than common ones. Any relaxation of CV-only (for example, a tightly restricted set of codas or onsets) is a last-resort major-version question requiring corpus evidence of a real usability/length problem, a complete phonotactic rule spec, parser/morphology changes, comprehension tests, and a new conformance suite; it must never be mixed into a minor release. Low-frequency and specialized concepts instead use longer legal forms (3-syllable roots, derivations, or compounds).
+
+**Specialized vocabulary and proper names.** Specialized/technical terms do not enter the core tier. They are expressed first by composition, definition, or quoted literal; if recurrent enough, they enter a separately registered domain namespace in a later lexicon version with definitions and frequency-appropriate form lengths. Core entries are never silently extended by domain jargon. Proper names are an open class represented structurally (`zo ...`), are not native lexicon entries, and never consume root forms. Conventional spellings — endonyms, established exonyms, and ASCII transliterations — are accepted as surface aliases with original spelling/script retained by footnote or entity-table mapping. An optional append-only conventional-name gazetteer may catalog common spellings, but new proper names and spellings never require a specification or lexicon freeze exception.
 
 ### 4.5 Document Layer
 
@@ -142,6 +162,61 @@ Because the primary use is document translation, the language must represent mor
   - parser/AST warnings and explicit `unspec` flags surfaced during translation and checking;
   - references to the shared canonical AST schema and document identifiers.
 
+### 4.6 Grammar Sufficiency and "Full Coverage"
+
+"Full coverage" is defined operationally against a specified corpus and probe suite, not as a closed list of every conceivable concept. Three distinct measures are reported:
+
+- **Expressibility (hard coverage).** Every meaning unit in the test suite has a licensed representation — an existing root, productive derivation, phrase/compound, structural name/literal, or an explicit paraphrase/assumption/`unspec` — with no silent loss or fabrication. The open mechanisms (derivation, syntax, names, literals, explicit underspecification) can give a 100% *explicit handling rate*; a gap must be surfaced, never hidden.
+- **Lexical convenience coverage.** The share of content concept occurrences renderable directly by a core root or productive derivation/compound, without paraphrase, literal, or flagged assumption. Reported separately by domain, language, and length. The initial target on the general-document held-out suite is high direct+productive coverage (provisionally around 95%, to be calibrated from the Phase 6 baseline) with fallbacks as the exception, not the norm.
+- **Translation adequacy.** Formal validity plus round-trip semantic fidelity and probe accuracy across the target languages/models, including correct `unspec` preservation and names/numbers/units/discourse behavior.
+
+A grammar is sufficient for general translation when translators can render the defined v1 target scope with the available mechanisms without forced meaning loss, and when the remaining failures are explicit non-goals or flagged gaps rather than systematic blind spots. It is **not** necessary to encode every category found in every natural language; `unspec` and explicit paraphrase cover variation. Sufficiency is established and revised by the **phenomena probe matrix**, whose initial coverage includes at least:
+
+- clause types, SVO/role marking, reordering canonicalization, and valency;
+- tense/aspect, modality, negation and operator scope, evidentiality, politeness;
+- quantifiers/scope, definiteness, countability, clusivity, coordination;
+- pronouns, reflexives/reciprocals, reference tags, anaphora, and discourse reference;
+- modifier order and complex NP modification (including relative-clause probes);
+- comparison, equality, and superlatives;
+- embedded propositions/reported speech and communicative predicates;
+- conditionals and nested propositional structure;
+- range/approximate quantities, calendar dates, and time expressions;
+- proper names, transliteration, conventional spellings, and foreign literals;
+- Markdown structure (headings, lists, tables, footnotes, code spans, quotations);
+- discourse relations/consistency and specialized-term definitions.
+
+**Revision trigger and discipline.** Existing grammar, envelope/tooling constructs, and paraphrase are tried first. A grammar revision is proposed only when a phenomenon fails repeatedly across independent translators/models on held-out items, recurs across domains/languages, or cannot be rendered without material loss or ambiguity; translator prompt errors are fixed in guidance, not grammar. Every addition must be general, regular, compositional, type-checked, uniquely parseable, and canonical under licensed reordering, with positive/negative conformance and round-trip tests. No one-off or domain-specific grammatical hacks. The **pre-1.0 sufficiency gate** requires every probe phenomenon to have a documented, tested mechanism (surface syntax, envelope/tooling, or licensed paraphrase), all stress-test failures classified with no unexplained systematic gap in the declared v1 scope, and the lexical/translation adequacy thresholds met on the locked holdout. Non-goals remain explicit: poetry/literary effect, maximal detail, and open-world entailment.
+
+### 4.7 Translation Stress-Test Corpus
+
+The Phase 4 held-out report covers a 30-concept seed paragraph; it proves the pipeline, not general coverage. Phase 6 therefore builds a stratified, versioned stress-test corpus, separate from synthetic training data and with a final holdout that is never used for prompt/grammar/lexicon tuning.
+
+- **Sampling principles.** Open-license or public-domain sources with recorded provenance and licensing; deduplicated; stratified by domain/genre, register, document structure, and language; English is the primary source language (the maintainer's strongest language), while each benchmark language also contributes native-source documents (not only translations of English) to exercise source-side grammar; a shared parallel English set is rendered into all benchmark languages for comparability; sources are independent of synthetic training generations.
+- **Layers and target lengths** (initial targets for Phase 6, adjustable before locking):
+
+  | Layer | Unit / length | Proposed breadth | Primary purpose |
+  | :--- | :--- | :--- | :--- |
+  | Phenomena probe suite | 1–3 sentences or one short paragraph per item; 300–500 items | Curated across English and all eight benchmark languages, aligned to the §4.6 matrix | Isolate individual grammar/semantic features with expected analyses and round-trip probes |
+  | Short samples | 100–300 words, 2–5 paragraphs, with headings/lists/tables/footnotes as appropriate | 30–40 English docs across 8–10 domains; 2–4 native-source docs per other benchmark language | Local coherence, NP complexity, names/numbers, Markdown wrapper and sidecar |
+  | Medium documents | 800–2,000 words | 15–20 English docs across domains; 1–2 docs per other benchmark language; plus a 4-doc shared parallel set rendered into all languages | Anaphora/discourse, terminology consistency, document-level checker behavior, envelope metadata |
+  | Long documents | 3,000–6,000 words | 6–12 English docs spanning several domains; 1 shared long document across the benchmark set | Cross-section reference tracking, entity/tag consistency, term ecology, long-document reliability |
+
+- **Domains.** General news/reportage, encyclopedia/explainer, science/health, technology/software documentation, business/finance, law/public administration, instructions/manuals, narrative/history, interview/dialogue, and academic/argumentative prose. Poetry and purely literary effects remain non-goals, but narrative/dialogue samples test register and named entities. Domain coverage should include structured Markdown and tables, not only plain paragraphs.
+- **Specialized samples.** Keep a separate specialized-vocabulary probe subset (medicine, law, engineering, finance, etc.) to test definition/paraphrase/domain-namespace handling. Rare terms in these samples are expected to produce gap candidates, not immediate core roots; they inform later domain namespaces and must not destabilize core frequency-length ordering.
+- **Measurement and output.** The harness records per-stratum: formal validity (parse/check pass), direct vs derived/compound vs paraphrase/literal/assumption handling, probe accuracy, semantic fidelity, and a **gap register** entry for every failure with source snippet, phenomenon, attempted workaround, frequency, and classification (grammar gap, lexicon gap, envelope/tooling gap, translator error, or non-goal). Phase 7 priorities come from this register, not from isolated examples.
+
+### 4.8 Freeze and Versioning Policy
+
+A language freeze means the normative rules stop changing incompatibly; it is not a closed vocabulary. Natural languages continue coining words after standardization, and this project plans for the same controlled growth.
+
+- **What 1.0 freezes.** Phonology and phonotactics, morphology and the closed affix/particle inventories, canonical grammar and parsing/reordering behavior, the AST/checker/solver contract, the core lexicon forms and meanings, the namespace/admission rules, the conformance suite, and the compatibility guarantees. Existing forms are never reassigned to a different gloss, class, or predicate frame.
+- **Two independent version lines.**
+  - **Specification/AST (`lang_version`, `ast_version`).** `1.0` is the stable baseline. Compatible clarifications or additive optional constructs that do not invalidate 1.0 documents increment the minor version. Changes that alter existing parses, meanings, or required AST shape increment the major version and require a migration path plus parallel support for 1.0 documents.
+  - **Lexicon (`lexicon_version`, per registered namespace).** Additions of roots, glosses, definitions, lexical compounds, and domain entries increment the minor version (`v1.1`, `v1.2`, …). Released version files are immutable; existing root forms are globally reserved and never reassigned. Breaking lexical schema or semantic changes require a major language version; deprecations retain old readings so archived documents remain interpretable.
+- **Document compatibility.** Every document/envelope declares the specification and lexicon versions (and namespace bundle where applicable). A valid 1.0 document remains valid and keeps its meaning under later 1.x tooling when the declared lexicon is loaded. New roots do not change old meanings; they simply are unknown to an older lexicon until the document's required version is loaded. Adding a root or lexical compound to a new lexicon release does not require a grammar-spec bump.
+- **What can grow after 1.0.** (1) Productive derivations from existing roots remain automatically available by rule. (2) If bound compounds are adopted, productive rule-defined compounds remain automatically available; lexicalized compounds enter versioned lexicon releases through the admission test. (3) New roots enter versioned extended/domain namespaces in audited batches with frequency-length, edit-distance, tokenizer, and collision reports. (4) Proper names and conventional spellings remain an open class handled structurally in documents (or an optional append-only gazetteer) without touching the native lexicon. (5) Grammar/envelope additions remain evidence-driven: compatible minor additions where possible, major versions only for breaking changes.
+- **Growth process.** A request or recurring gap enters the register with corpus evidence; it is classified via the §4.4 growth hierarchy; automated checks validate form, collision, semantics/valency, and tests; accepted changes ship as a versioned batch with changelog, examples, and conformance fixtures. Translators never invent a root, compound, or grammatical form on the fly — they use the documented hierarchy and record the gap. Release cadence is driven by accumulated evidence/usage rather than a fixed calendar.
+
 ## 5. Technical Architecture
 
 ### 5.1 Components
@@ -157,6 +232,8 @@ Because the primary use is document translation, the language must represent mor
 | Tokenizer evaluator | Score lexicon forms against target LLM tokenizers | Python + Hugging Face tokenizers |
 | Corpus generator | Produce synthetic Interlingua and parallel training data | Python + LLMs |
 | Round-trip harness | Run source → Interlingua → check → target benchmarks | Python |
+| Coverage auditor / stress-test harness | Manage stratified corpora and probe suites, record the gap register, compute expressibility/lexical coverage/sufficiency metrics per stratum | Python + corpus metadata |
+| Lexicon growth tool | Extend deterministic form assignment to batched root/compound admission, frequency-length/edit-distance/tokenizer/collision audits, and versioned release/changelog generation | Python |
 | Model training | LoRA fine-tuning for translation into/out of Interlingua | PyTorch + Hugging Face/PEFT |
 | Evaluation suite | Targeted linguistic probes and semantic fidelity metrics | Python + COMET/embeddings |
 
@@ -191,6 +268,7 @@ The project treats the language and the models as a co-designed system:
 - **Cold-start strategy.** Two tracks: (a) a prompt-sized 600–800-root core lexicon and compact grammar for off-the-shelf models; (b) LoRA fine-tuning of the primary open-weight models in Section 5.4 on verified synthetic parallel data.
 - **Tokenizer optimization.** Test candidate vocabulary against target model tokenizers during word generation; favor compact tokenization or extend embeddings with dedicated root tokens when fine-tuning.
 - **Optimization loop.** Use prompt optimization (e.g., DSPy), evolutionary search over candidate grammar markers and root forms, and fine-tuning to reduce translation drift. Guard against overfitting by holding out languages, models, and document domains.
+- **Stress-test vs training separation.** The stratified stress-test corpus and probe suite (Section 4.7) are separate from synthetic training data; the locked final holdout is never trained on or tuned against, and the gap register drives versioned grammar/lexicon revisions rather than ad hoc patches.
 
 ### 5.4 Target Models and Benchmark Languages
 
@@ -214,14 +292,14 @@ The first benchmark language set consists of eight typologically diverse source/
 | 7 | Turkish | Agglutinative SOV; explicit evidentiality (witnessed vs. hearsay) |
 | 8 | Swahili | Bantu noun classes; mid/low-resource representation |
 
-An extra clusivity stress test—**Tagalog** or **Indonesian**—is planned for v1.5.
+An extra clusivity stress test—**Tagalog** or **Indonesian**—is planned for a post-1.0 v1.x growth cycle (Phase 10; benchmark coverage can begin in Phase 8).
 
 ### 5.5 Tooling, CI, and Translation-Guide Readiness
 
 - **CI matrix.** `.github/workflows/ci.yml` runs the test suite on Python 3.11–3.13 both with and without the optional `z3-solver` extra (exercising the live Z3 path and the clean skip path), runs lint and `jsonschema` parity checks with the `dev` extra, and smoke-tests wheels built both directly and from the sdist outside the checkout.
 - **Optional schema parity.** `[project.optional-dependencies] dev` includes `jsonschema`, `z3-solver`, and `ruff`; `tests/test_schema_parity.py` cross-checks the bundled validator against Draft 2020-12 when `jsonschema` is installed (and skips cleanly otherwise). The shipped v0.1 affix/particle mappings also have a golden inventory test so accidental form/value swaps fail loudly.
 - **Packaging hardening.** Packaged-first data lookup with repository fallback is verified for wheels, sdists, and editable installs. `importlib.resources` can replace filesystem paths later if non-filesystem loaders become a target.
-- **Translation-guide constraints (Phase 5 prompt specification).** Document for translators: (1) `vesaso` is a per-occurrence unspecified argument, never a shared constant; `re{unresolved}` explicitly declines anaphoric resolution; `re{tag}` on a pronoun resolves to a bound tag while on a non-pronoun head it binds one; (2) distinct tagged referents are identified by tag (same-tag mentions share identity even when definiteness/quantifier differ; distinct tags stay distinct), while untagged description-identical mentions share the bounded checker signature—tag distinct referents with `re{...}` when they must be distinguished and prefer one canonical tag per entity; (3) `reference` nodes carry only `number` and `clusivity`, so quantified/definite pronoun meanings ("everyone", "them") must use full NPs or be recorded as assumptions, not invented prefix features on pronouns; (4) `vesaso`/`unspec` and explicit unresolved markers must survive round-trip translation unchanged.
+- **Translation-guide constraints (Phase 5 prompt specification).** Document for translators: (1) `vesaso` is a per-occurrence unspecified argument, never a shared constant; `re{unresolved}` explicitly declines anaphoric resolution; `re{tag}` on a pronoun resolves to a bound tag while on a non-pronoun head it binds one; (2) distinct tagged referents are identified by tag (same-tag mentions share identity even when definiteness/quantifier differ; distinct tags stay distinct), while untagged description-identical mentions share the bounded checker signature—tag distinct referents with `re{...}` when they must be distinguished and prefer one canonical tag per entity; (3) `reference` nodes carry only `number` and `clusivity`, so quantified/definite pronoun meanings ("everyone", "them") must use full NPs or be recorded as assumptions, not invented prefix features on pronouns; (4) `vesaso`/`unspec` and explicit unresolved markers must survive round-trip translation unchanged; (5) translators follow the §4.4 growth hierarchy, never invent roots, compounds, or grammatical forms, and record a gap instead of forcing an irregular workaround.
 - **Document wrapper and tooling.** The Phase 5 Markdown wrapper must strip/route non-prose structures (headings, code spans, footnote definition lines, etc.) before calling `Parser`; `Parser` itself expects native prose lines and takes footnote definitions separately. The Tree-sitter grammar for editor tooling is scheduled in `grammar/tree-sitter/README.md` as a separate Phase 5 tooling deliverable (deferred from Phase 4; the Lark LALR(1) reference grammar is authoritative).
 - **Phase 4 artifacts.** `tools/build_core_lexicon.py` validates the concept inventory, writes `data/lexicon/v1.0/roots.json`, and generates the word-length, edit-distance, tokenizer, concept, derivation, and held-out coverage reports under `docs/reports/v1.0/`. Form assignment is deterministic given the target tokenizer JSON files; the checked-in `concepts.json` records the selected forms and audited token counts. `data/lexicon/registry.json` freezes the `sample` namespace (v0.1) and registers the active `core` namespace (v1.0).
 
@@ -259,10 +337,12 @@ tests/
 
 ## 7. Evaluation Criteria
 
-- **Formal validity:** unique-parse rate, canonical AST equivalence under licensed reordering, checker pass rate, and zero unresolved type/scope errors on the conformance suite.
+- **Formal validity:** unique-parse rate, canonical AST equivalence under licensed reordering, checker pass rate, and zero unresolved type/scope errors on the conformance suite; every grammar/lexicon revision adds positive and negative fixtures.
 - **Semantic fidelity:** COMET or embedding similarity between source and back-translated text, plus per-feature probe accuracy (pronouns, tense/aspect, modality, negation, quantifiers, evidentiality, clusivity, politeness, names, numbers, dates, units, quoted literals).
+- **Grammar sufficiency:** pass rate and explicit handling status on the §4.6 phenomena probe matrix; count and classification of unexplained systematic gaps (target: zero in the declared v1 scope before the 1.0 freeze); translator error vs language gap separated.
+- **Vocabulary coverage (Section 4.6):** report separately by stratum/domain/language/length: (1) explicit handling rate — target 100% (every concept expressed or explicitly paraphrased/literal/flagged, never silently lost); (2) direct+productive lexical coverage — share handled by core root/derivation/compound without fallback (initial general-domain target ~95%, calibrated from Phase 6); (3) fallback breakdown (paraphrase, literal, name, assumption, `unspec`, gap); later extended/domain-tier coverage reported the same way. Phase 4's 30-concept seed report is a pipeline smoke check, not evidence for these targets.
+- **Productivity and lexical growth:** derivation/compound convergence across independent translators/models, round-trip fidelity, frequency/length savings, collision/edit-distance/tokenizer reports, and frequency-length correlation per lexicon release; no rare concept assigned an inappropriately short form.
 - **Translation efficiency:** tokens per source sentence, tokenizer fertility of Interlingua words, and latency/cost of the pipeline.
-- **Vocabulary coverage:** percentage of concepts in held-out documents expressible from the v1 core lexicon and derivation; later, coverage with the extended tier.
 - **Human usability:** phonotactic legality, word length distribution, reading/pronunciation tests, and (where feasible) small learnability trials.
 - **Robustness:** performance across the benchmark languages in Section 5.4, held-out domains, and the target model suite.
 
@@ -309,22 +389,41 @@ Phase 4 also closes the surface-expressibility gaps before root scale-up:
 
 *Exit criteria:* coverage target met on a held-out document sample; v1 is core-only; tokenizer, word-length, and edit-distance reports generated; no root-form collisions; number/unit and embedded-clause decisions recorded in a versioned spec revision or explicit out-of-scope note.
 
-*Status:* **Complete (2026-12-23).** Specification v0.2 (`docs/spec/v0.2/spec.md`, AST schema v0.2) records the resolved Phase 4 decisions. `data/lexicon/v1.0/` contains the normative core lexicon: 700 content roots (270 E, 240 P, 120 M, 20 A, 50 N including 31 cardinals, 15 units, and 4 time words) plus 7 reserved grammatical roots. Class-N roots count toward the 600–800 target. Predicate frames are complete and surface-realizable; all non-seed predicate frames permit optional common adjunct roles (instrument, location, time, cause, purpose, comitative, manner) while the frozen seed frames remain unchanged. `data/lexicon/registry.json` implements the v1.0 namespace registry (`sample` frozen, `core` active, `extended` reserved). The 570/700 concepts mapped to Concepticon used cross-linguistic List-2018 ranks plus English frequency fallback and benchmark-language semantic coverage; `tools/build_core_lexicon.py` and `docs/reports/v1.0/` provide word-length, edit-distance, Qwen3.5-4B/Gemma-4-E4B tokenizer, concept, derivation-coverage (19,930 legal depth≤2 forms; 3,270 single-step round-trip checks), and 100% held-out-sample coverage reports. Embedded subclauses are explicitly out of scope for v0.2 surface syntax (§4.9); `proposition` remains an envelope/tooling node. The Tree-sitter grammar is deferred to Phase 5 tooling.
+*Status:* **Complete (2026-12-23).** Specification v0.2 (`docs/spec/v0.2/spec.md`, AST schema v0.2) records the resolved Phase 4 decisions. `data/lexicon/v1.0/` contains the normative core lexicon: 700 content roots (270 E, 240 P, 120 M, 20 A, 50 N including 31 cardinals, 15 units, and 4 time words) plus 7 reserved grammatical roots. Class-N roots count toward the 600–800 target. Predicate frames are complete and surface-realizable; all non-seed predicate frames permit optional common adjunct roles (instrument, location, time, cause, purpose, comitative, manner) while the frozen seed frames remain unchanged. `data/lexicon/registry.json` implements the v1.0 namespace registry (`sample` frozen, `core` active, `extended` reserved). The 570/700 concepts mapped to Concepticon used cross-linguistic List-2018 ranks plus English frequency fallback and benchmark-language semantic coverage; `tools/build_core_lexicon.py` and `docs/reports/v1.0/` provide word-length, edit-distance, Qwen3.5-4B/Gemma-4-E4B tokenizer, concept, derivation-coverage (19,930 legal depth≤2 forms; 3,270 single-step round-trip checks), and 100% held-out-sample coverage reports (a 30-concept seed paragraph; this is a pipeline smoke check, not a general coverage claim — see §4.6–4.7). Embedded subclauses are explicitly out of scope for v0.2 surface syntax (§4.9); `proposition` remains an envelope/tooling node. The Tree-sitter grammar is deferred to Phase 5 tooling.
 
-### Phase 5 — Document Translation Pipeline and Benchmark
-Build the plain-Markdown document wrapper with optional JSON/YAML metadata sidecar, synthetic corpus generation, and the round-trip harness with an off-the-shelf LLM baseline (prompt-sized core lexicon) across the eight benchmark languages in Section 5.4. The wrapper routes headings, code spans, and footnote definitions separately so they are never passed to `Parser` as native prose sentences. Write the translation prompt guide covering `vesaso`/`unspec` per-occurrence identity, explicit `re{unresolved}`, pronoun-vs-head `re{tag}` binding, one canonical tag per entity, tagged-vs-untagged contradiction signatures, and the absence of quantified/definite pronoun prefixes (Section 5.5). Evaluate whether structured `proposition` links for `assumptions` and semantic use of `discourse_relations` are needed for the baseline (v0.2 currently checks them structurally only); record any target-language default choices as translation assumptions rather than overwriting `unspec`.
+### Phase 5 — Document Translation Pipeline and Baseline Smoke Benchmark
+Deliver the minimal end-to-end pipeline and smoke baseline only. **Time-box:** treat this as one short integration milestone (planning default: roughly 1–2 focused part-time weeks or 3–5 working sessions, adjustable to actual availability); if it exceeds the box, reduce smoke-benchmark breadth or defer the Tree-sitter deliverable, not correctness. It is not an open-ended coverage or growth phase.
 
-*Exit criteria:* reproducible baseline metrics for formal validity and semantic fidelity across English, Spanish, Russian, Arabic (MSA), Mandarin Chinese, Japanese, Turkish, and Swahili; sidecar validates against its schema; Markdown wrapper handles footnotes/code/headings without parser workarounds; translation guide frozen for the baseline.
+In scope: the plain-Markdown document wrapper (routing headings, lists, tables, code spans, footnote definitions, links, and quotes separately so they are never passed to `Parser` as native prose sentences), the optional JSON/YAML metadata sidecar schema and validator, a minimal synthetic corpus generator, the round-trip harness, and the off-the-shelf LLM baseline using the prompt-sized core lexicon on a fixed **smoke set** (for example, the probe subset plus 8–16 English short documents of ≤300 words and 1–2 short documents/probes per other benchmark language). Write the translation prompt guide covering `vesaso`/`unspec` per-occurrence identity, explicit `re{unresolved}`, pronoun-vs-head `re{tag}` binding, one canonical tag per entity, tagged-vs-untagged contradiction signatures, absence of quantified/definite pronoun prefixes, and the §4.4 growth hierarchy (Section 5.5). Evaluate whether structured `proposition` links for `assumptions` and semantic use of `discourse_relations` are needed for the baseline (v0.2 checks them structurally only); record target-language defaults as translation assumptions rather than overwriting `unspec`.
 
-### Phase 6 — Fine-Tuning and Optimization
-Train LoRA adapters on verified synthetic data for Qwen3.5 4B/9B and Gemma 4 E4B/12B; evaluate Qwen3.6-27B and Gemma 4 27B as teachers/baselines and Ministral 3 8B as an optional cross-check; run prompt/grammar/lexicon optimization loops on held-out languages, domains, and models.
+*Out of scope for Phase 5:* new roots or lexical expansion, grammar additions (log gaps instead), the full stratified stress-test corpus, specialized/domain coverage, fine-tuning, and naming/release work. The Tree-sitter grammar remains a separate Phase 5 tooling deliverable and is non-blocking for baseline exit.
 
-*Exit criteria:* measurable improvement over baseline with no loss of formal validity; tokenizer and drift reports; v1.5 grammar/lexicon revision proposals including Tagalog or Indonesian clusivity coverage.
+*Exit criteria:* reproducible baseline metrics for formal validity and semantic fidelity on the smoke set across English, Spanish, Russian, Arabic (MSA), Mandarin Chinese, Japanese, Turkish, and Swahili; sidecar validates against its schema; Markdown wrapper handles footnotes/code/headings/tables without parser workarounds; translation guide frozen for the baseline; initial gap register opened for Phase 6.
 
-### Phase 7 — Spec Freeze and Release Preparation
-Select the final project name and complete the Section 10.1 rename gate before any public release. Finalize reference grammar, dictionaries, tooling, and conformance suite. Human usability trial if possible.
+### Phase 6 — Translation Stress-Test and Coverage/Sufficiency Campaign
+Build and run the Section 4.7 stratified corpus and §4.6 phenomena probe suite using the Phase 5 harness, with English as the primary source language plus native-source and parallel samples for the eight benchmark languages. Deliberately probe known pressure points (embedded propositions/reported speech, relative clauses, comparison, conditionals, range/approximate quantities and dates, discourse relations, specialized-term definitions) and evaluate lexical coverage, compound/derivation productivity, and translator errors versus genuine language gaps. Maintain the versioned gap register and candidate list; lock the final holdout. No normative grammar/lexicon changes in this phase beyond bug fixes; priorities are evidence-based.
 
-*Exit criteria:* final name cleared and all public identifiers renamed; versioned specification, passing conformance suite, published models/tools, and release documentation.
+*Exit criteria:* stress-test corpus v1 frozen with provenance, licenses, and holdout split; quantitative baseline coverage and grammar-sufficiency report per stratum/domain/language/length; failure taxonomy and prioritized candidate revisions (grammar/envelope/compounding/root/domain/proper-name) recorded; an evidence-backed decision on phonotactics (expected: retain CV-only) and on pre-freeze growth scope. Stop condition: two successive corpus batches do not reveal a new high-frequency systematic gap type.
+
+### Phase 7 — Language Growth Revision and Extended-Lexicon Pilot (Pre-Freeze)
+Implement the approved evidence-based pre-freeze revisions from Phase 6: resolve justified grammar gaps (for example embedded propositions and other Section 4.6 failures), record the compounding decision and add a compounding grammar if adopted, pilot extended-tier/domain namespace admission with length bands and automated frequency/edit-distance/tokenizer/collision audits, refine conventional proper-name/alias conventions, and publish productivity tests plus a new pre-release spec/lexicon version (`v0.3+`, lexicon `v1.x`). Re-run the stress suite on the same splits plus a fresh held-out batch and iterate only on evidence.
+
+*Exit criteria:* every prioritized Phase 6 gap is either implemented and tested or explicitly documented as out-of-scope/non-goal with a licensed workaround; the §4.6 pre-1.0 sufficiency gate and coverage targets pass on the locked holdout; compounding and productivity decisions are recorded and tested; the admission pipeline validates a pilot extended/domain batch and emits length, edit-distance, tokenizer, and collision reports; CV-only is retained or any phonotactic change is specified and empirically justified (no ad hoc consonant pairs); production spec/lexicon artifacts are versioned with passing conformance fixtures.
+
+### Phase 8 — Fine-Tuning and Optimization
+Train LoRA adapters on verified synthetic data for Qwen3.5 4B/9B and Gemma 4 E4B/12B using the stabilized pre-1.0 language baseline and data separate from the stress-test holdout; evaluate Qwen3.6-27B and Gemma 4 27B as teachers/baselines and Ministral 3 8B as an optional cross-check; run prompt/grammar/lexicon optimization loops on held-out languages, domains, and models.
+
+*Exit criteria:* measurable improvement over baseline with no loss of formal validity; tokenizer and drift reports; final candidate configuration for 1.0; optimization-discovered language issues either resolved through the §4.6–4.8 process or recorded as post-1.0 proposals (including Tagalog/Indonesian clusivity benchmark coverage in the v1.x growth cycle).
+
+### Phase 9 — Specification 1.0 Freeze and Release Preparation
+Select the final project name and complete the Section 10.1 rename gate before any public release. Finalize reference grammar, core lexicon, dictionaries, tooling, and conformance suite; reconcile specification, AST, and lexicon versions. Publish the §4.8 freeze/versioning/compatibility policy and post-1.0 growth process. Human usability trial if possible.
+
+*Exit criteria:* final name cleared and all public identifiers renamed; specification 1.0 frozen with compatibility guarantees and passing conformance suite; coverage/sufficiency gates met; versioned lexicon releases and release documentation published, including the post-1.0 vocabulary-growth policy; models/tools packaged; no public package or release under the working name.
+
+### Phase 10 — Post-1.0 Versioned Vocabulary Growth and Maintenance (Ongoing)
+Do not treat the 1.0 freeze as a closed vocabulary. Run recurring growth cycles under §4.8: collect usage/corpus/translator requests, triage via the §4.4 hierarchy, validate batches of roots/lexical compounds/domain terms/proper-name conventions, and release additive lexicon minor versions (`v1.x`) with changelogs, examples, registry entries, and conformance fixtures. Extend opt-in namespace bundles (extended/domain) without altering core entries; maintain backward compatibility for 1.0 documents; add benchmark language/domain coverage (for example Tagalog/Indonesian) as usage dictates. Grammar/envelope changes remain evidence-driven compatible minor additions, with major versions reserved for breaking changes and migration.
+
+*Cycle exit criteria:* each release passes the admission audit, immutability/collision/namespace tests, and conformance suite; coverage and productivity reports are updated; 1.0 documents remain valid with declared lexicons; no existing form changes meaning. Growth cadence is demand/evidence-driven rather than fixed-calendar.
 
 ## 9. Risks and Mitigations
 
@@ -344,10 +443,17 @@ Select the final project name and complete the Section 10.1 rename gate before a
 | Sidecar metadata diverges from prose or AST | Validate the envelope against its schema and the shared canonical AST; plain prose remains the source of truth. |
 | Optimizing against one model overfits the language | Hold out models, languages, and domains; keep rules model-agnostic and grammar-first. |
 | Scope creep toward maximalism | Define core and extended tiers; require evaluation justification for new mandatory categories or roots. |
+| 1.0 freeze is misread as closing the vocabulary | Separate language-spec and lexicon version lines; add roots/compounds/domains in additive `v1.x` releases; proper names remain an open structural class; publish the post-1.0 growth process. |
+| Ad hoc specialized or low-frequency vocabulary produces irregular, too-short forms | Phrase-first growth hierarchy; domain namespaces separate from core; batched admission with frequency-ordered length bands (longer forms for rare concepts); no coining during translation runs. |
+| Bound compounding introduces hidden or competing semantic relations | Default phrase-first policy; admit only rule-defined productive compounds or listed lexical compounds with explicit glosses; collision/type/parse/convergence tests. |
+| Phonotactic expansion (consonant pairs/clusters) creates parsing and pronunciation confusion | Retain strict CV-only for v1.x; CV form space is ample; any relaxation is a major-version question with evidence, full rule spec, parser/morphology changes, and comprehension tests. |
+| Coverage claimed from a tiny or cherry-picked sample | Stratified §4.7 stress-test corpus with locked holdout, provenance, per-stratum reporting, and separate explicit-handling vs lexical-convenience metrics; Phase 4 seed coverage is only a smoke check. |
+| Grammar grows ad hoc or per-domain | Evidence-based revision trigger, generality/regularity/unique-parse requirements, non-goals list, and conformance/round-trip tests for every addition. |
+| Stress-test corpus has licensing, bias, or train/test leakage problems | Open-license/public-domain provenance, deduplication, domain/language/register strata, native-source plus parallel samples, and strict separation from synthetic training data and final holdout. |
 
 ## 10. Design Decision Record and Remaining Choices
 
-The ten design questions are resolved as follows. Details appear in Sections 4–5.
+The original ten design questions are resolved as follows; the growth/freeze decisions added in the 2026-12-24 refinement follow in rows 11–14. Details appear in Sections 4–5.
 
 | # | Topic | Decision |
 | :--- | :--- | :--- |
@@ -359,8 +465,12 @@ The ten design questions are resolved as follows. Details appear in Sections 4�
 | 6 | Phonology details | `y` = `/j/`, `j` = `/dʒ/`, `ch`/`sh`/`zh`/`ts` digraphs, `/x/` dropped; native vocabulary logically lowercase with cosmetic sentence-start capitalization stripped, never semantic capitalization. |
 | 7 | Name marking and transliteration | Structural marker (never capitalization) with chained hyphens for multiword names; names and quoted foreign literals may retain UTF-8/original spelling; transliterations carry an original-spelling footnote or entity mapping; literals are explicitly quoted. |
 | 8 | Document envelope | Plain prose required, with Markdown the official preference; optional JSON/YAML sidecar for spec/lexicon versions, source language/defaults, Unicode entity table, warnings, and explicit `unspec` flags. |
-| 9 | Target models and languages | Qwen3.5 4B/9B and Gemma 4 E4B/12B as primary fine-tuning targets; Qwen3.6-27B lead teacher/baseline, Gemma 4 27B or Ministral 3 8B optional cross-checks; benchmark English, Spanish, Russian, Arabic (MSA), Mandarin, Japanese, Turkish, Swahili; add Tagalog/Indonesian for clusivity in v1.5 (Section 5.4). |
+| 9 | Target models and languages | Qwen3.5 4B/9B and Gemma 4 E4B/12B as primary fine-tuning targets; Qwen3.6-27B lead teacher/baseline, Gemma 4 27B or Ministral 3 8B optional cross-checks; benchmark English, Spanish, Russian, Arabic (MSA), Mandarin, Japanese, Turkish, Swahili; add Tagalog/Indonesian for clusivity in a post-1.0 v1.x growth cycle (Section 5.4). |
 | 10 | Working name | Retire "Interlingua" before public release; select a distinct, unused, ASCII-friendly name (ideally coined from v1 roots), check ISO 639, PyPI, GitHub, and conlang registries, and test for LLM prior leakage. |
+| 11 | Coverage and sufficiency | "Full coverage" is operational, not a closed word list: 100% explicit handling on a stratified corpus/probe suite (no silent loss; paraphrase/literal/assumption allowed and recorded), with direct+productive lexical coverage reported separately (initial general-domain target ~95%, calibrated from the Phase 6 baseline). Grammar additions require repeated evidence, regularity, unique parsing, and conformance/round-trip tests. |
+| 12 | Vocabulary growth | Phrase-first hierarchy: root → derivation → phrase → licensed compound → name/foreign literal → flagged gap → new root. Compounds only via a regular productive template or lexical admission with explicit gloss; new roots are a last resort in audited versioned batches; specialized terms use domain namespaces; rare concepts get longer forms; proper names are an open structural class with conventional-spelling aliases via footnote/entity mapping (optional gazetteer). |
+| 13 | Phonotactics | Retain strict CV-only syllables for v1.x; do not introduce consonant pairs/clusters. Capacity is ample (roughly 10^4 two-syllable and 1.15 million three-syllable root shapes after suffix exclusion), and clusters add parsing/pronunciation risk and shorten rare words. Any relaxation is a future major-version research question with full evidence and rule spec. |
+| 14 | Freeze and post-1.0 growth | Specification 1.0 freezes normative rules, core forms/meanings, AST/checker contract, and compatibility guarantees; it does not freeze vocabulary. Lexicon grows additively in versioned `v1.x` releases and registered namespaces under usage evidence; proper names remain open class; compatible spec changes are minor, breaking changes major; existing forms are never reassigned. |
 
 ### 10.1 Final Name Release Gate
 
@@ -403,10 +513,11 @@ Resolved in spec v0.2:
 Still open for later phases:
 
 - structured `assumptions` content or `proposition` links and semantic use of
-  `discourse_relations` in contradiction checking (Phase 5 or later revision);
+  `discourse_relations` in contradiction checking (Phase 5 baseline decision; grammar
+  revision in Phase 6/7 if stress tests require it);
 - pronoun expression breadth: `reference` nodes carry only `number` and `clusivity`, so
   quantified/definite pronoun meanings must use full NPs or a future schema revision
-  (Phase 5 prompt spec; optionally v0.2);
+  (Phase 5 prompt spec; revise only if Phase 6 evidence justifies it);
 - cross-tag coreference ergonomics (canonical tag per entity recommendation now; optional
   `same-as`/alias relation in a future revision);
 - bounded contradiction signature approximation: untagged description-identical mentions share
@@ -416,8 +527,20 @@ Still open for later phases:
   quantifier lowering, and a packaged Prolog `prove/1` companion module (docs snippet and
   `extra_clauses` now exist);
 - the JSON/YAML envelope schema (Phase 5);
+- compounding policy and grammar if bound compounds are adopted, including head/order, type,
+  segmentation, semantic relation, and productivity tests (Phase 6/7);
+- grammar gap revisions driven by the stress-test probe matrix — embedded propositions/reported
+  speech, relative clauses/complex NP modification, comparatives/equality, conditionals,
+  range/approximate quantities, calendar dates, and discourse relations — only where evidence
+  shows existing grammar/envelope/paraphrase is insufficient (Phase 6/7);
+- extended-tier and domain namespace admission details, including the envelope field for
+  declaring active namespace bundles (Phase 7 and Phase 10);
+- conventional proper-name spelling/alias conventions and optional append-only gazetteer
+  entries (Phase 6/7, maintained in Phase 10);
 - canonical surface syntax for range/approximate quantities and calendar dates (envelope/tooling
-  constructs in v0.2; possible future grammar revision);
+  constructs in v0.2; possible future grammar revision per Phase 6/7 evidence);
 - the Tree-sitter grammar and Markdown wrapper (Phase 5 tooling checklist);
 - final pinned model checkpoints/revisions and any benchmark language substitutions (French for
-  Spanish or Polish for Russian) if data availability requires them (Phase 6/7).
+  Spanish or Polish for Russian) if data availability requires them (Phase 8/9);
+- any phonotactic expansion beyond strict CV-only (explicitly out of scope for 1.0; only a
+  future major-version research question if corpus evidence warrants it).

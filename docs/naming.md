@@ -4,7 +4,7 @@
 - **Checked:** 2026-12-23
 - **Working name to retire:** `Interlingua` (collides with the 1951 IALA language, ISO 639-1 `ia`; see `docs/plan.md` §10.1).
 
-The final name is selected at the Phase 7 release gate after LLM prior-leakage probes and the v1
+The final name is selected at the Phase 9 release gate after LLM prior-leakage probes and the v1
 root inventory exist (so the name can preferably be a short compound of adopted v1 roots). This
 Phase 0 pass tests candidate forms that already satisfy the v0.1 phonology (§2 of
 `docs/spec/v0.1/spec.md`): all are lowercase printable ASCII, strictly `CV` syllables using the
@@ -65,7 +65,7 @@ For each candidate we checked:
 5. `tsavelu` — clean software footprint; mild near-collision with “Savelu”.
 6. `zhalivo` — backup only.
 
-## Remaining Phase 7 release-gate work
+## Remaining Phase 9 release-gate work
 
 This shortlist does **not** complete the final rename gate. Before public release:
 
