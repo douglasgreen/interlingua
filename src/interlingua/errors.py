@@ -45,6 +45,22 @@ class LogicError(InterlinguaError):
         self.diagnostics = diagnostics
 
 
+class DocumentError(InterlinguaError):
+    """Raised when a Markdown document cannot be wrapped or parsed."""
+
+
+class EnvelopeError(InterlinguaError):
+    """Raised when a document envelope/sidecar is malformed or invalid."""
+
+
+class TranslationError(InterlinguaError):
+    """Raised when a translation backend fails or returns an invalid response."""
+
+
+class CorpusError(InterlinguaError):
+    """Raised when a corpus file or synthetic corpus request is invalid."""
+
+
 class SolverExportError(InterlinguaError):
     """Raised when an AST cannot be exported to an external solver format."""
 

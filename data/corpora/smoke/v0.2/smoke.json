@@ -1,0 +1,189 @@
+{
+  "corpus_version": "smoke-v0.2.0",
+  "description": "Phase 5 smoke corpus: original short documents and probes across the eight benchmark languages, used only to validate the pipeline and baseline harness (not the Phase 6 stratified stress-test corpus).",
+  "documents": [
+    {
+      "id": "en-news-01",
+      "language": "eng",
+      "domain": "news",
+      "text": "Yesterday a farmer brought water from the river to the village market. A woman sold bread and fruit there. The weather was cold and wet, but the people were happy. Today the leader will speak about peace and law."
+    },
+    {
+      "id": "en-encyclopedia-01",
+      "language": "eng",
+      "domain": "encyclopedia",
+      "text": "A bridge is a structure that carries a road or path over a river. People build bridges from stone, wood, or metal. A new bridge can join two villages and make trade easier."
+    },
+    {
+      "id": "en-science-01",
+      "language": "eng",
+      "domain": "science",
+      "text": "Water is necessary for life. People drink water every day. Clean water has no color and no smell. When water is not clean, it can cause illness."
+    },
+    {
+      "id": "en-technology-01",
+      "language": "eng",
+      "domain": "technology",
+      "text": "# Using the tool\n\nThe tool reads a file and writes a new file.\n\n- Open the file.\n- Run the command `write`.\n\n```text\nwrite input.txt output.txt\n```"
+    },
+    {
+      "id": "en-business-01",
+      "language": "eng",
+      "domain": "business",
+      "text": "The market opens early every day. A small company buys grain from farmers and sells bread in the city. The company pays the workers every week.\n\n| Item | Price |\n| --- | --- |\n| Bread | 2 |\n| Water | 1 |"
+    },
+    {
+      "id": "en-law-01",
+      "language": "eng",
+      "domain": "law",
+      "text": "# Rights and law\n\nAll people have the right to speak. The law says that a person can own a house and land. A judge must read the law before he decides."
+    },
+    {
+      "id": "en-instructions-01",
+      "language": "eng",
+      "domain": "instructions",
+      "text": "First read the law. Then write a short letter. Give the letter to the leader. Do not speak in the house."
+    },
+    {
+      "id": "en-narrative-01",
+      "language": "eng",
+      "domain": "narrative",
+      "text": "Ana said: I will go to the city tomorrow. Mabo said: I will go with you. They went to the city together and saw a new bridge."
+    },
+    {
+      "id": "es-news-01",
+      "language": "spa",
+      "domain": "news",
+      "text": "Una mujer vendió pan y fruta en el mercado del pueblo. El tiempo era frío, pero la gente estaba contenta. Mañana los trabajadores construirán un puente nuevo sobre el río."
+    },
+    {
+      "id": "ru-news-01",
+      "language": "rus",
+      "domain": "news",
+      "text": "Вчера учитель читал новую книгу в доме. Он сказал, что завтра студенты построят мост через реку. Люди будут рады."
+    },
+    {
+      "id": "ar-news-01",
+      "language": "ara",
+      "domain": "news",
+      "text": "باع الفلاح الماء في سوق القرية. كانت المرأة سعيدة لأن الطقس كان باردا. غدا سيبني العمال جسرا جديدا فوق النهر."
+    },
+    {
+      "id": "zh-news-01",
+      "language": "cmn",
+      "domain": "news",
+      "text": "昨天一位老师读了一本新书。今天工人们要建一座横跨河流的新桥。村里的人都很高兴。"
+    },
+    {
+      "id": "ja-news-01",
+      "language": "jpn",
+      "domain": "news",
+      "text": "昨日、先生は新しい本を読みました。明日、労働者は川に橋を建てます。村の人はみんな喜んでいます。"
+    },
+    {
+      "id": "tr-news-01",
+      "language": "tur",
+      "domain": "news",
+      "text": "Dün öğretmen yeni bir kitap okudu. Yarın işçiler nehrin üzerine yeni bir köprü yapacak. Köylüler çok mutlu."
+    },
+    {
+      "id": "sw-news-01",
+      "language": "swa",
+      "domain": "news",
+      "text": "Jana mwalimu alisoma kitabu kipya. Kesho wafanyakazi watajenga daraja jipya juu ya mto. Watu wa kijiji wanafurahi."
+    }
+  ],
+  "probes": [
+    {
+      "id": "probe-negation-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana did not write the book.",
+      "phenomena": ["negation"]
+    },
+    {
+      "id": "probe-polar-question-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Did Ana write the book?",
+      "phenomena": ["polar_question"]
+    },
+    {
+      "id": "probe-content-question-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "What did Ana write?",
+      "phenomena": ["content_question"]
+    },
+    {
+      "id": "probe-modality-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana may write the book.",
+      "phenomena": ["modality"]
+    },
+    {
+      "id": "probe-necessity-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana must write the book.",
+      "phenomena": ["modality"]
+    },
+    {
+      "id": "probe-past-time-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana wrote the book yesterday.",
+      "phenomena": ["tense", "time"]
+    },
+    {
+      "id": "probe-future-time-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana will read the book tomorrow.",
+      "phenomena": ["tense", "time"]
+    },
+    {
+      "id": "probe-progressive-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana is writing the book.",
+      "phenomena": ["aspect"]
+    },
+    {
+      "id": "probe-quantifier-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Every person read the book.",
+      "phenomena": ["quantifier"]
+    },
+    {
+      "id": "probe-coordination-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana bought bread and fruit.",
+      "phenomena": ["coordination"]
+    },
+    {
+      "id": "probe-name-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Moskva is a large city.",
+      "phenomena": ["proper_name", "name_transliteration"]
+    },
+    {
+      "id": "probe-literal-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana wrote the word \"Schadenfreude\" in the book.",
+      "phenomena": ["foreign_literal"]
+    },
+    {
+      "id": "probe-anaphora-01",
+      "language": "eng",
+      "domain": "probe",
+      "text": "Ana saw a woman. She gave Ana a book.",
+      "phenomena": ["anaphora", "reference"]
+    }
+  ]
+}

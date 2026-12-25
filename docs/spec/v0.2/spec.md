@@ -22,8 +22,9 @@ contract are normative for this version.
 
 This revision resolves the Phase 4 specification choices in `docs/plan.md` §10.2: the v1.0 core
 lexicon and namespace registry, canonical class-N number/unit/time syntax and compilation, and
-the embedded-proposition scope decision. The document-envelope JSON Schema (Phase 5) remains
-open; embedded subclauses remain explicitly outside the v0.2 surface grammar (§4.9).
+the embedded-proposition scope decision. The Phase 5 baseline document-envelope schema is
+[`envelope.schema.json`](envelope.schema.json) (schema version 0.2; §7); embedded subclauses
+remain explicitly outside the v0.2 surface grammar (§4.9).
 
 ## 1. Scope
 
@@ -39,10 +40,12 @@ This specification defines:
 6. the canonical semantic AST v0 (§6 and `ast.schema.json`);
 7. the bounded logic-checker contract and opt-in solver export formats (§6.4–6.5);
 8. the v1.0 core lexicon, class-N number/unit/time expressions (§4.8), and namespace registry
-   rules (§8.1).
+   rules (§8.1);
+9. the Phase 5 baseline document envelope (§7 and `envelope.schema.json`).
 
 It does not define the extended-tier root inventory, embedded subclauses in surface syntax (§4.9),
-or the complete document envelope schema.
+or the complete Markdown/translation tooling protocol (the Phase 5 baseline guide lives in
+`docs/translation-guide.md`).
 
 ## 2. Phonology and Orthography
 
@@ -890,11 +893,15 @@ from the core AST and checker status.
   requires JSON braces.
 - Markdown headings, lists, tables, blockquotes, footnotes, images, links, and fenced/inline code
   are preserved structurally by the document wrapper; code spans are not parsed as native text.
-- The optional JSON or YAML sidecar envelope records `lang_version`, `lexicon_version`,
-  source language and document defaults, the entity table (surface alias → original spelling,
-  script, type, gender/`unspec`), parser/checker warnings, `unspec` flags, and references to the
-  canonical AST. The sidecar schema is frozen in Phase 5; this revision fixes only the entity
-  fields shared with footnote mappings (§4.7).
+- The optional JSON or YAML sidecar envelope records `lang_version`, `ast_version`,
+  `lexicon_version`, `envelope_version`, `ast_schema` (`urn:interlingua:ast:0.2`), source
+  language and document defaults (register/politeness, domain), the entity table (surface alias
+  → original spelling, script, type, gender/`unspec`, transliteration scheme), parser/checker
+  warnings, `unspec_paths`, and an optional `document_id`. The Phase 5 baseline schema is
+  [`envelope.schema.json`](envelope.schema.json) (draft 2020-12, `$id`
+  `urn:interlingua:envelope:0.2`); JSON needs only the standard library, while YAML decoding
+  uses the optional `PyYAML` extra. Entity-table fields are identical to the footnote mapping
+  fields in §4.7 and both mechanisms must agree when both define the same surface name.
 - Structured dates, times, numbers, and units use the `time`/`quantity` AST nodes and the v1.0
   core lexicon class-N roots (§4.8); class-N words have no inflections or derivations.
 

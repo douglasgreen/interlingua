@@ -22,6 +22,14 @@ ROOT = Path(__file__).resolve().parent
 BUNDLED_FILES = (
     ("grammar/interlingua.lark", "data/grammar/interlingua.lark"),
     ("docs/spec/v0.2/ast.schema.json", "data/spec/v0.2/ast.schema.json"),
+    (
+        "docs/spec/v0.2/envelope.schema.json",
+        "data/spec/v0.2/envelope.schema.json",
+    ),
+    (
+        "data/corpora/smoke/v0.2/smoke.json",
+        "data/corpora/smoke/v0.2/smoke.json",
+    ),
     ("data/lexicon/README.md", "data/lexicon/README.md"),
 )
 
